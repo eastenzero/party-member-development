@@ -1,0 +1,172 @@
+[
+    {
+        "rule_code": "ACT_AGE_18",
+        "rule_name": "递交入党申请书时须年满18周岁",
+        "table_type": "activist",
+        "description": "根据实施细则，递交入党申请书时应年满18周岁",
+        "severity": "critical",
+        "enabled": true,
+        "stage": 1,
+        "stage_order": 1
+    },
+    {
+        "rule_code": "ACT_TALK_1M",
+        "rule_name": "申请书后1个月内应完成谈话",
+        "table_type": "activist",
+        "description": "根据实施细则，党支部收到入党申请书后一个月内应派人谈话",
+        "severity": "warning",
+        "enabled": true,
+        "stage": 1,
+        "stage_order": 2
+    },
+    {
+        "rule_code": "ACT_PUBLICITY_7D",
+        "rule_name": "确定入党积极分子后应完成7天公示",
+        "table_type": "activist",
+        "description": "确定入党积极分子后需公示7天并报基层党委备案",
+        "severity": "warning",
+        "enabled": true,
+        "stage": 2,
+        "stage_order": 1
+    },
+    {
+        "rule_code": "ACT_ACTIVIST_2M",
+        "rule_name": "申请书到确定积极分子应满2个月",
+        "table_type": "activist",
+        "description": "从递交入党申请书到确定为入党积极分子一般应满2个月",
+        "severity": "warning",
+        "enabled": true,
+        "stage": 2,
+        "stage_order": 2
+    },
+    {
+        "rule_code": "DEV_TRAIN_1Y",
+        "rule_name": "积极分子培养须满1年以上",
+        "table_type": "development",
+        "description": "根据实施细则，入党积极分子经一年以上培养教育和考察后方可确定为发展对象",
+        "severity": "critical",
+        "enabled": true,
+        "stage": 3,
+        "stage_order": 1
+    },
+    {
+        "rule_code": "DEV_VOTE_LOGIC",
+        "rule_name": "推荐票数逻辑校验",
+        "table_type": "development",
+        "description": "投票人数应等于赞成票+反对票+弃权票",
+        "severity": "critical",
+        "enabled": true,
+        "stage": 3,
+        "stage_order": 2
+    },
+    {
+        "rule_code": "DEV_VOTE_MAJORITY",
+        "rule_name": "反对票和弃权票合计不超过20%",
+        "table_type": "development",
+        "description": "根据实施细则，反对票和弃权票合计不应超过应到会投票人数的20%",
+        "severity": "critical",
+        "enabled": true,
+        "stage": 3,
+        "stage_order": 3
+    },
+    {
+        "rule_code": "DEV_ACTIVIST_2M",
+        "rule_name": "申请书到确定积极分子应满2个月",
+        "table_type": "development",
+        "description": "从递交入党申请书到确定为入党积极分子一般应满2个月（在阶段一基础上继承验证）",
+        "severity": "warning",
+        "enabled": true,
+        "stage": 3,
+        "stage_order": 0
+    },
+    {
+        "rule_code": "DEV_AGE_18",
+        "rule_name": "递交入党申请书时须年满18周岁",
+        "table_type": "development",
+        "description": "根据实施细则，递交入党申请书时应年满18周岁（在阶段一基础上继承验证）",
+        "severity": "critical",
+        "enabled": true,
+        "stage": 3,
+        "stage_order": 0
+    },
+    {
+        "rule_code": "PRE_AGE_18",
+        "rule_name": "递交入党申请书时须年满18周岁",
+        "table_type": "probationary",
+        "description": "根据实施细则，递交入党申请书时应年满18周岁（在阶段一基础上继承验证）",
+        "severity": "critical",
+        "enabled": true,
+        "stage": 4,
+        "stage_order": 0
+    },
+    {
+        "rule_code": "PRE_TRAIN_1Y",
+        "rule_name": "积极分子到发展对象须满1年以上",
+        "table_type": "probationary",
+        "description": "根据实施细则，入党积极分子经一年以上培养教育和考察后方可确定为发展对象（在阶段三基础上继承验证）",
+        "severity": "critical",
+        "enabled": true,
+        "stage": 4,
+        "stage_order": 0
+    },
+    {
+        "rule_code": "PRE_ACTIVIST_2M",
+        "rule_name": "申请书到确定积极分子应满2个月",
+        "table_type": "probationary",
+        "description": "从递交入党申请书到确定为入党积极分子一般应满2个月（在阶段一基础上继承验证）",
+        "severity": "warning",
+        "enabled": true,
+        "stage": 4,
+        "stage_order": 0
+    },
+    {
+        "rule_code": "PRE_DEV_2M",
+        "rule_name": "确定发展对象到接收为预备党员不超过两个月",
+        "table_type": "probationary",
+        "description": "基层党委完成预审后一般应在1个月内提交支部大会，预审加支部大会合计不超过2个月",
+        "severity": "warning",
+        "enabled": true,
+        "stage": 4,
+        "stage_order": 1
+    },
+    {
+        "rule_code": "PRE_ID_FORMAT",
+        "rule_name": "身份证号格式校验",
+        "table_type": "probationary",
+        "description": "身份证号应为18位，格式合法，校验位正确",
+        "severity": "critical",
+        "enabled": true,
+        "stage": 4,
+        "stage_order": 2
+    },
+    {
+        "rule_code": "PRE_ID_BIRTH",
+        "rule_name": "身份证号与出生日期一致性",
+        "table_type": "probationary",
+        "description": "身份证号中提取的出生日期应与表中出生日期一致",
+        "severity": "warning",
+        "enabled": true,
+        "stage": 4,
+        "stage_order": 3
+    },
+    {
+        "rule_code": "FULL_PROBATION_1Y",
+        "rule_name": "预备党员预备期须满1年",
+        "table_type": "full_member",
+        "description": "预备党员预备期为一年，从支部大会通过其为预备党员之日算起",
+        "severity": "critical",
+        "enabled": true,
+        "stage": 5,
+        "stage_order": 1
+    },
+    {
+        "rule_code": "FULL_ID_FORMAT",
+        "rule_name": "身份证号格式校验",
+        "table_type": "full_member",
+        "description": "身份证号应为18位，格式合法，校验位正确",
+        "severity": "critical",
+        "enabled": true,
+        "stage": 5,
+        "stage_order": 2
+    }
+]

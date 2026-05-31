@@ -1,0 +1,59 @@
+﻿python : [2026-03-28 22:46:30] [INFO] 开始导入文件: 积极
+分子_上半年_50人.xlsx
+At line:1 char:1
++ python cli.py validate "..\partycheck\test_dat
+a\real_anonymized\积极分子_ ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([2 
+   026-03-28 22:...分子_上半年_50人.xlsx:String) [],  
+   RemoteException
+    + FullyQualifiedErrorId : NativeCommandErro 
+   r
+ 
+[2026-03-28 22:46:30] [INFO] 已备份: C:\Users\Admin
+istrator\Documents\ruanzhu\PartyFlow\partycheck\
+data\backups\积极分子_上半年_50人_20260328_224630.xlsx
+[2026-03-28 22:46:30] [INFO] 读取成功: 49 行, 表头: ['序
+号', '姓名', '性别', '出生年月日', '民族', '籍贯', '专业', '年级',
+ '班级', '研究生\\本科\\专科', '职务', '入党申请书时间(年月日)', '确定为
+入党积极分子时间(年月日)', '党校培训成绩', '备注']
+[2026-03-28 22:46:30] [INFO] 识别结果: 学生入党积极分子备案表 (
+置信度: 100%)
+[2026-03-28 22:46:30] [INFO] 匹配字段: 13, 缺失字段: 1, 
+多余字段: 2
+[2026-03-28 22:46:30] [INFO] 开始校验: 学生入党积极分子备案表, 
+49 条数据
+[2026-03-28 22:46:30] [INFO] 规范化完成: 修正 147 个字段
+[2026-03-28 22:46:30] [INFO] 规则校验完成: 发现 0 条异常
+[2026-03-28 22:46:30] [INFO] 校验耗时: 5ms
+[2026-03-28 22:46:30] [INFO] 开始导出到: ..\partychec
+k\test_data\real_anonymized\output_activist_1
+[2026-03-28 22:46:30] [INFO] 已导出规范化数据: ..\partyc
+heck\test_data\real_anonymized\output_activist_1
+\规范化数据_学生入党积极分子备案表_2026-03-28.xlsx
+[2026-03-28 22:46:30] [INFO] 已导出校验结果: ..\partych
+eck\test_data\real_anonymized\output_activist_1\
+校验结果_学生入党积极分子备案表_2026-03-28.xlsx
+[2026-03-28 22:46:30] [INFO] 已导出 2 个文件到 ..\party
+check\test_data\real_anonymized\output_activist_
+1
+📥 正在导入: 积极分子_上半年_50人.xlsx
+✅ 识别为: 学生入党积极分子备案表，共 49 条数据
+🔍 正在规范化和校验...
+
+============================================================
+📊 校验结果: 学生入党积极分子备案表
+============================================================
+  总人数:    49
+  正常:      49
+  异常:      0
+  严重错误:  0
+  一般错误:  0
+  风险提示:  0
+  规范化修正: 147
+  耗时:      5ms
+============================================================
+
+📤 正在导出到: ..\partycheck\test_data\real_anonymized\output_activist_1
+✅ 已导出 2 个文件到 ..\partycheck\test_data\real_anonymized\output_activist_1

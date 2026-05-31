@@ -1,0 +1,178 @@
+
+======================================================================
+FILE: 积极分子_上半年_50人.xlsx
+======================================================================
+  Import:     OK (50 records)
+  Type:       activist (学生入党积极分子备案表) [PASS]
+  Confidence: 100%
+  Matched:    13 fields
+  Missing:    ['本科/硕士研究生/博士研究生']
+  Extra:      ['备注', '研究生\\本科\\专科']
+
+  Validation Results:
+    Total:       50
+    Normal:      50
+    Issues:      0
+    Critical:    0
+    Warning:     0
+    Info:        0
+    Norm Fixes:  150
+    Duration:    4ms
+
+  Export: 已导出 2 个文件到 test_data\real_anonymized\output_activist_1
+  Files:  ['校验结果_学生入党积极分子备案表_2026-03-28.xlsx', '规范化数据_学生入党积极分子备案表_2026-03-28.xlsx']
+
+======================================================================
+FILE: 积极分子_下半年_50人.xlsx
+======================================================================
+  Import:     OK (50 records)
+  Type:       activist (学生入党积极分子备案表) [PASS]
+  Confidence: 100%
+  Matched:    14 fields
+  Extra:      ['备注']
+
+  Validation Results:
+    Total:       50
+    Normal:      50
+    Issues:      0
+    Critical:    0
+    Warning:     0
+    Info:        0
+    Norm Fixes:  150
+    Duration:    1ms
+
+  Export: 已导出 2 个文件到 test_data\real_anonymized\output_activist_2
+  Files:  ['校验结果_学生入党积极分子备案表_2026-03-28.xlsx', '规范化数据_学生入党积极分子备案表_2026-03-28.xlsx']
+
+======================================================================
+FILE: 发展对象_50人.xlsx
+======================================================================
+  Import:     OK (50 records)
+  Type:       development (学生发展对象备案表) [PASS]
+  Confidence: 70%
+  Matched:    23 fields
+  Missing:    ['总人数']
+  Extra:      ['总 人 数', '推荐情况']
+
+  Validation Results:
+    Total:       50
+    Normal:      50
+    Issues:      0
+    Critical:    0
+    Warning:     0
+    Info:        0
+    Norm Fixes:  177
+    Duration:    2ms
+
+  Export: 已导出 2 个文件到 test_data\real_anonymized\output_dev
+  Files:  ['校验结果_学生发展对象备案表_2026-03-28.xlsx', '规范化数据_学生发展对象备案表_2026-03-28.xlsx']
+
+======================================================================
+FILE: 预备党员_2021_50人.xlsx
+======================================================================
+  Import:     OK (50 records)
+  Type:       probationary (学生预备党员备案表) [PASS]
+  Confidence: 100%
+  Matched:    13 fields
+  Missing:    ['学历', '所属党支部']
+  Extra:      ['所属支部', '是否毕业生', '本科/硕士研究生/博士研究生']
+
+  Validation Results:
+    Total:       50
+    Normal:      49
+    Issues:      1
+    Critical:    0
+    Warning:     1
+    Info:        0
+    Norm Fixes:  200
+    Duration:    4ms
+
+  Issues (showing first 15):
+     1. [IssueSeverity.WARNING] Row 34 | 高洁 | 确定为入党积极分子时间（年月日）
+        从递交申请书到确定积极分子时间不足2个月（实际: 1个月）
+        Suggestion: 请确认日期是否正确
+
+  Export: 已导出 3 个文件到 test_data\real_anonymized\output_pre_2021
+  Files:  ['校验结果_学生预备党员备案表_2026-03-28.xlsx', '规范化数据_学生预备党员备案表_2026-03-28.xlsx', '问题清单_学生预备党员备案表_2026-03-28.xlsx']
+
+======================================================================
+FILE: 预备党员_2025_50人.xlsx
+======================================================================
+  Import:     OK (50 records)
+  Type:       probationary (学生预备党员备案表) [PASS]
+  Confidence: 100%
+  Matched:    13 fields
+  Missing:    ['学历', '所属党支部']
+  Extra:      ['所属支部', '本科/硕士研究生/博士研究生']
+
+  Validation Results:
+    Total:       50
+    Normal:      0
+    Issues:      50
+    Critical:    0
+    Warning:     50
+    Info:        0
+    Norm Fixes:  207
+    Duration:    2ms
+
+  Issues (showing first 15):
+     1. [IssueSeverity.WARNING] Row 1 | 严薇 | 入党时间（年月日）
+        确定发展对象到入党时间不足2个月（实际: 1个月）
+        Suggestion: 请确认日期是否正确
+     2. [IssueSeverity.WARNING] Row 2 | 陈思 | 入党时间（年月日）
+        确定发展对象到入党时间不足2个月（实际: 1个月）
+        Suggestion: 请确认日期是否正确
+     3. [IssueSeverity.WARNING] Row 3 | 樊晴 | 入党时间（年月日）
+        确定发展对象到入党时间不足2个月（实际: 1个月）
+        Suggestion: 请确认日期是否正确
+     4. [IssueSeverity.WARNING] Row 4 | 熊欣怡 | 入党时间（年月日）
+        确定发展对象到入党时间不足2个月（实际: 1个月）
+        Suggestion: 请确认日期是否正确
+     5. [IssueSeverity.WARNING] Row 5 | 田若曦 | 入党时间（年月日）
+        确定发展对象到入党时间不足2个月（实际: 1个月）
+        Suggestion: 请确认日期是否正确
+     6. [IssueSeverity.WARNING] Row 6 | 周敏 | 入党时间（年月日）
+        确定发展对象到入党时间不足2个月（实际: 1个月）
+        Suggestion: 请确认日期是否正确
+     7. [IssueSeverity.WARNING] Row 7 | 凌建 | 入党时间（年月日）
+        确定发展对象到入党时间不足2个月（实际: 1个月）
+        Suggestion: 请确认日期是否正确
+     8. [IssueSeverity.WARNING] Row 8 | 罗璐 | 入党时间（年月日）
+        确定发展对象到入党时间不足2个月（实际: 1个月）
+        Suggestion: 请确认日期是否正确
+     9. [IssueSeverity.WARNING] Row 9 | 尤悦 | 入党时间（年月日）
+        确定发展对象到入党时间不足2个月（实际: 1个月）
+        Suggestion: 请确认日期是否正确
+    10. [IssueSeverity.WARNING] Row 10 | 彭琴 | 入党时间（年月日）
+        确定发展对象到入党时间不足2个月（实际: 1个月）
+        Suggestion: 请确认日期是否正确
+    11. [IssueSeverity.WARNING] Row 11 | 薛萍 | 入党时间（年月日）
+        确定发展对象到入党时间不足2个月（实际: 1个月）
+        Suggestion: 请确认日期是否正确
+    12. [IssueSeverity.WARNING] Row 12 | 罗若曦 | 入党时间（年月日）
+        确定发展对象到入党时间不足2个月（实际: 1个月）
+        Suggestion: 请确认日期是否正确
+    13. [IssueSeverity.WARNING] Row 13 | 杨睿 | 入党时间（年月日）
+        确定发展对象到入党时间不足2个月（实际: 1个月）
+        Suggestion: 请确认日期是否正确
+    14. [IssueSeverity.WARNING] Row 14 | 陶琳 | 入党时间（年月日）
+        确定发展对象到入党时间不足2个月（实际: 1个月）
+        Suggestion: 请确认日期是否正确
+    15. [IssueSeverity.WARNING] Row 15 | 孙旭 | 入党时间（年月日）
+        确定发展对象到入党时间不足2个月（实际: 1个月）
+        Suggestion: 请确认日期是否正确
+
+  Export: 已导出 3 个文件到 test_data\real_anonymized\output_pre_2025
+  Files:  ['校验结果_学生预备党员备案表_2026-03-28.xlsx', '规范化数据_学生预备党员备案表_2026-03-28.xlsx', '问题清单_学生预备党员备案表_2026-03-28.xlsx']
+
+
+======================================================================
+SUMMARY TABLE
+======================================================================
+File                                  Type  Recs  Issues  Crit  Warn  Info  Fixes
+------------------------------------------------------------------------------------------
+积极分子_上半年_50人.xlsx                     PASS    50       0     0     0     0    150
+积极分子_下半年_50人.xlsx                     PASS    50       0     0     0     0    150
+发展对象_50人.xlsx                         PASS    50       0     0     0     0    177
+预备党员_2021_50人.xlsx                    PASS    50       1     0     1     0    200
+预备党员_2025_50人.xlsx                    PASS    50      50     0    50     0    207

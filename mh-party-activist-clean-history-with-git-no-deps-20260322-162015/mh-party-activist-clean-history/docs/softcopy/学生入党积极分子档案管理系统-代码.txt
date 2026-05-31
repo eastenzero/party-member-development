@@ -1,0 +1,3000 @@
+0001: // ===== 文件：packages/shared/src/constants/options.ts 开始 =====
+0002: export const ETHNICITIES = [
+0003:   '汉', '蒙古', '回', '藏', '维吾尔', '苗', '彝', '壮', '布依', '朝鲜',
+0004:   '满', '侗', '瑶', '白', '土家', '哈尼', '哈萨克', '傣', '黎', '傈僳',
+0005:   '佤', '畲', '高山', '拉祜', '水', '东乡', '纳西', '景颇', '柯尔克孜', '土',
+0006:   '达斡尔', '仫佬', '羌', '布朗', '撒拉', '毛南', '仡佬', '锡伯', '阿昌', '普米',
+0007:   '塔吉克', '怒', '乌孜别克', '俄罗斯', '鄂温克', '德昂', '保安', '裕固', '京', '塔塔尔',
+0008:   '独龙', '鄂伦春', '赫哲', '门巴', '珞巴', '基诺'
+0009: ] as const;
+0010: export const EDUCATION_LEVELS = [
+0011:   { label: '本科', value: 'UNDERGRADUATE' },
+0012:   { label: '硕士研究生', value: 'MASTER' },
+0013:   { label: '博士研究生', value: 'DOCTOR' },
+0014: ] as const;
+0015: export const GENDERS = [
+0016:   { label: '男', value: 'MALE' },
+0017:   { label: '女', value: 'FEMALE' },
+0018: ] as const;
+0019: export const PARTY_STAGES = [
+0020:   { label: '积极分子管理', value: 'ACTIVIST' },
+0021:   { label: '发展对象管理', value: 'DEVELOPMENT_TARGET' },
+0022:   { label: '预备党员管理', value: 'PROBATIONARY' },
+0023: ] as const;
+0024: export const VALIDATION_STATUS = [
+0025:   { label: '通过', value: 'PASSED' },
+0026:   { label: '警告', value: 'WARNING' },
+0027:   { label: '失败', value: 'FAILED' },
+0028: ] as const;
+0029: export const POSITIONS = [
+0030:   '班长', '副班长', '团支书', '学习委员', '生活委员', '文艺委员', '体育委员', '心理委员'
+0031: ] as const;
+0032: export const SHANDONG_CITIES = [
+0033:   '济南', '青岛', '烟台', '潍坊', '临沂', '济宁', '泰安', '威海',
+0034:   '淄博', '枣庄', '东营', '日照', '莱芜', '德州', '聊城', '滨州', '菏泽'
+0035: ] as const;
+0036: export const MAJORS = [
+0037:   '临床医学', '护理学', '药学', '医学影像学', '预防医学', '口腔医学',
+0038:   '医学检验技术', '康复治疗学', '麻醉学', '眼视光学', '中医学', '中药学',
+0039:   '生物医学工程', '卫生检验与检疫', '公共事业管理', '信息管理与信息系统'
+0040: ] as const;
+0041: // ===== 文件：packages/shared/src/constants/options.ts 结束 =====
+0042: // ===== 文件：packages/shared/src/index.ts 开始 =====
+0043: export * from './schemas/activist.schema';
+0044: export * from './types/activist.types';
+0045: export * from './constants/options';
+0046: export * from './utils/validators';
+0047: // ===== 文件：packages/shared/src/index.ts 结束 =====
+0048: // ===== 文件：packages/shared/src/schemas/activist.schema.ts 开始 =====
+0049: import { z } from 'zod';
+0050: import { ETHNICITIES } from '../constants/options';
+0051: export const activistBaseSchema = z.object({
+0052:   name: z.string()
+0053:     .min(2, '姓名至少2个字符')
+0054:     .max(20, '姓名最多20个字符')
+0055:     .regex(/^[\u4e00-\u9fa5·]+$/, '姓名只能包含中文字符'),
+0056:   gender: z.enum(['MALE', 'FEMALE'], {
+0057:     errorMap: () => ({ message: '请选择性别' })
+0058:   }),
+0059:   birthDate: z.coerce.date()
+0060:     .min(new Date('1950-01-01'), '出生日期超出有效范围')
+0061:     .max(new Date(), '出生日期不能晚于今天'),
+0062:   ethnicity: z.string()
+0063:     .min(1, '请选择民族')
+0064:     .refine((val) => ETHNICITIES.includes(val as typeof ETHNICITIES[number]), '民族值无效'),
+0065:   nativePlace: z.string()
+0066:     .min(2, '籍贯至少2个字符')
+0067:     .max(20, '籍贯最多20个字符'),
+0068:   major: z.string()
+0069:     .min(2, '专业名称至少2个字符')
+0070:     .max(50, '专业名称最多50个字符'),
+0071:   grade: z.number()
+0072:     .int('年级必须为整数')
+0073:     .min(2000, '年级超出有效范围')
+0074:     .max(new Date().getFullYear(), '年级不能超过当前年份'),
+0075:   classNo: z.string().min(1, '班级不能为空'),
+0076:   educationLevel: z.enum(['UNDERGRADUATE', 'MASTER', 'DOCTOR'], {
+0077:     errorMap: () => ({ message: '请选择学历层次' })
+0078:   }),
+0079:   position: z.string().max(20, '职务最多20个字符').optional().nullable(),
+0080:   applicationDate: z.coerce.date()
+0081:     .min(new Date('1950-01-01'), '申请时间超出有效范围')
+0082:     .max(new Date(), '申请时间不能晚于今天'),
+0083:   activistDate: z.coerce.date()
+0084:     .min(new Date('1950-01-01'), '确定时间超出有效范围')
+0085:     .max(new Date(), '确定时间不能晚于今天'),
+0086:   trainingScore: z.number()
+0087:     .int('成绩必须为整数')
+0088:     .min(0, '成绩不能小于0')
+0089:     .max(100, '成绩不能大于100')
+0090:     .optional()
+0091:     .nullable(),
+0092: });
+0093: export const activistSchema = activistBaseSchema.refine(
+0094:   (data) => data.applicationDate > data.birthDate,
+0095:   { message: '申请时间必须晚于出生日期', path: ['applicationDate'] }
+0096: ).refine(
+0097:   (data) => data.activistDate > data.applicationDate,
+0098:   { message: '确定时间必须晚于申请时间', path: ['activistDate'] }
+0099: ).refine(
+0100:   (data) => {
+0101:     const age = Math.floor(
+0102:       (data.applicationDate.getTime() - data.birthDate.getTime()) /
+0103:       (365.25 * 24 * 60 * 60 * 1000)
+0104:     );
+0105:     return age >= 18;
+0106:   },
+0107:   { message: '入党申请时须年满18周岁', path: ['applicationDate'] }
+0108: );
+0109: export type ActivistSchemaInput = z.infer<typeof activistBaseSchema>;
+0110: export type ActivistSchemaValidated = z.infer<typeof activistSchema>;
+0111: // ===== 文件：packages/shared/src/schemas/activist.schema.ts 结束 =====
+0112: // ===== 文件：packages/shared/src/types/activist.types.ts 开始 =====
+0113: export type Gender = 'MALE' | 'FEMALE';
+0114: export type EducationLevel = 'UNDERGRADUATE' | 'MASTER' | 'DOCTOR';
+0115: export type ValidationStatus = 'PASSED' | 'WARNING' | 'FAILED';
+0116: export type ApprovalStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'RETURNED';
+0117: export type PartyStage = 'ACTIVIST' | 'DEVELOPMENT_TARGET' | 'PROBATIONARY';
+0118: export type SubmissionMode = 'DRAFT' | 'SUBMIT';
+0119: export interface Activist {
+0120:   id: number;
+0121:   serialNo: number | null;
+0122:   stage: PartyStage;
+0123:   name: string;
+0124:   gender: Gender;
+0125:   birthDate: Date;
+0126:   ethnicity: string;
+0127:   nativePlace: string;
+0128:   major: string;
+0129:   grade: number;
+0130:   classNo: string;
+0131:   educationLevel: EducationLevel;
+0132:   position: string | null;
+0133:   applicationDate: Date;
+0134:   activistDate: Date;
+0135:   trainingScore: number | null;
+0136:   ageAtApplication: number | null;
+0137:   monthsToActivist: number | null;
+0138:   validationStatus: ValidationStatus | null;
+0139:   validationMessages: string[] | null;
+0140:   createdAt: Date;
+0141:   updatedAt: Date;
+0142:   isTestData: boolean;
+0143:   approvalStatus: ApprovalStatus;
+0144: }
+0145: export interface ActivistInput {
+0146:   stage?: PartyStage;
+0147:   name: string;
+0148:   gender: Gender;
+0149:   birthDate: Date | string;
+0150:   ethnicity: string;
+0151:   nativePlace: string;
+0152:   major: string;
+0153:   grade: number;
+0154:   classNo: string;
+0155:   educationLevel: EducationLevel;
+0156:   position?: string | null;
+0157:   applicationDate: Date | string;
+0158:   activistDate: Date | string;
+0159:   trainingScore?: number | null;
+0160: }
+0161: export interface ActivistListParams {
+0162:   stage?: PartyStage;
+0163:   page?: number;
+0164:   pageSize?: number;
+0165:   name?: string;
+0166:   gender?: Gender;
+0167:   grade?: number;
+0168:   major?: string;
+0169:   educationLevel?: EducationLevel;
+0170:   validationStatus?: ValidationStatus;
+0171:   isTestData?: boolean;
+0172: }
+0173: export interface PaginatedResult<T> {
+0174:   list: T[];
+0175:   total: number;
+0176:   page: number;
+0177:   pageSize: number;
+0178: }
+0179: export interface ApiResponse<T> {
+0180:   code: number;
+0181:   data: T;
+0182:   message: string;
+0183: }
+0184: export interface ValidationResult {
+0185:   valid: boolean;
+0186:   status: ValidationStatus;
+0187:   ageAtApplication: number;
+0188:   monthsToActivist: number;
+0189:   messages: string[];
+0190: }
+0191: export interface StatisticsOverview {
+0192:   total: number;
+0193:   thisMonth: number;
+0194:   passRate: number;
+0195:   avgScore: number;
+0196:   submitted: number;
+0197:   approved: number;
+0198:   pending: number;
+0199:   abnormal: number;
+0200: }
+0201: export interface GroupStatItem {
+0202:   name: string;
+0203:   value: number;
+0204: }
+0205: export interface StageOverviewItem {
+0206:   stage: PartyStage;
+0207:   label: string;
+0208:   total: number;
+0209:   thisMonth: number;
+0210:   pending: number;
+0211:   approved: number;
+0212: }
+0213: export interface PlatformOverview {
+0214:   total: number;
+0215:   thisMonth: number;
+0216:   pending: number;
+0217:   approved: number;
+0218:   abnormal: number;
+0219:   stages: StageOverviewItem[];
+0220: }
+0221: // ===== 文件：packages/shared/src/types/activist.types.ts 结束 =====
+0222: // ===== 文件：packages/shared/src/utils/validators.ts 开始 =====
+0223: import type { ValidationResult, ValidationStatus } from '../types/activist.types';
+0224: export function calculateAge(birthDate: Date, targetDate: Date): number {
+0225:   const birth = new Date(birthDate);
+0226:   const target = new Date(targetDate);
+0227:   let age = target.getFullYear() - birth.getFullYear();
+0228:   const monthDiff = target.getMonth() - birth.getMonth();
+0229:   if (monthDiff < 0 || (monthDiff === 0 && target.getDate() < birth.getDate())) {
+0230:     age--;
+0231:   }
+0232:   return age;
+0233: }
+0234: export function calculateMonthsDiff(startDate: Date, endDate: Date): number {
+0235:   const start = new Date(startDate);
+0236:   const end = new Date(endDate);
+0237:   const months = (end.getFullYear() - start.getFullYear()) * 12 +
+0238:     (end.getMonth() - start.getMonth());
+0239:   return months;
+0240: }
+0241: export interface BusinessValidationInput {
+0242:   birthDate: Date;
+0243:   applicationDate: Date;
+0244:   activistDate: Date;
+0245:   grade: number;
+0246: }
+0247: export function validateBusinessRules(input: BusinessValidationInput): ValidationResult {
+0248:   const messages: string[] = [];
+0249:   let status: ValidationStatus = 'PASSED';
+0250:   const ageAtApplication = calculateAge(input.birthDate, input.applicationDate);
+0251:   const monthsToActivist = calculateMonthsDiff(input.applicationDate, input.activistDate);
+0252:   if (ageAtApplication < 18) {
+0253:     messages.push(`入党申请时须年满18周岁，当前年龄为${ageAtApplication}岁`);
+0254:     status = 'FAILED';
+0255:   }
+0256:   if (input.applicationDate <= input.birthDate) {
+0257:     messages.push('申请时间必须晚于出生日期');
+0258:     status = 'FAILED';
+0259:   }
+0260:   if (input.activistDate <= input.applicationDate) {
+0261:     messages.push('确定时间必须晚于申请时间');
+0262:     status = 'FAILED';
+0263:   }
+0264:   if (monthsToActivist < 2 && status !== 'FAILED') {
+0265:     messages.push(`申请到确定间隔为${monthsToActivist}个月，建议满2个月`);
+0266:     if (status === 'PASSED') status = 'WARNING';
+0267:   }
+0268:   const enrollYear = input.grade;
+0269:   const applicationYear = input.applicationDate.getFullYear();
+0270:   if (applicationYear < enrollYear && status !== 'FAILED') {
+0271:     messages.push('申请时间早于入学时间，请确认');
+0272:     if (status === 'PASSED') status = 'WARNING';
+0273:   }
+0274:   if (messages.length === 0) {
+0275:     messages.push('校验通过');
+0276:   }
+0277:   return {
+0278:     valid: status !== 'FAILED',
+0279:     status,
+0280:     ageAtApplication,
+0281:     monthsToActivist,
+0282:     messages,
+0283:   };
+0284: }
+0285: export function formatDate(date: Date | string): string {
+0286:   const d = new Date(date);
+0287:   const year = d.getFullYear();
+0288:   const month = String(d.getMonth() + 1).padStart(2, '0');
+0289:   const day = String(d.getDate()).padStart(2, '0');
+0290:   return `${year}-${month}-${day}`;
+0291: }
+0292: export function parseDate(dateStr: string): Date {
+0293:   return new Date(dateStr);
+0294: }
+0295: // ===== 文件：packages/shared/src/utils/validators.ts 结束 =====
+0296: // ===== 文件：packages/server/prisma/schema.prisma 开始 =====
+0297: generator client {
+0298:   provider = "prisma-client-js"
+0299: }
+0300: datasource db {
+0301:   provider = "sqlite"
+0302:   url      = env("DATABASE_URL")
+0303: }
+0304: model PartyActivist {
+0305:   id                 Int       @id @default(autoincrement())
+0306:   serialNo           Int?      @map("serial_no")
+0307:   stage              String    @default("ACTIVIST")
+0308:   name               String
+0309:   gender             String
+0310:   birthDate          DateTime  @map("birth_date")
+0311:   ethnicity          String
+0312:   nativePlace        String    @map("native_place")
+0313:   major              String
+0314:   grade              Int
+0315:   classNo            String    @map("class_no")
+0316:   educationLevel     String    @map("education_level")
+0317:   position           String?
+0318:   applicationDate    DateTime  @map("application_date")
+0319:   activistDate       DateTime  @map("activist_date")
+0320:   trainingScore      Int?      @map("training_score")
+0321:   ageAtApplication   Int?      @map("age_at_application")
+0322:   monthsToActivist   Int?      @map("months_to_activist")
+0323:   validationStatus   String?   @map("validation_status")
+0324:   validationMessages String?   @map("validation_messages")
+0325:   createdAt          DateTime  @default(now()) @map("created_at")
+0326:   updatedAt          DateTime  @updatedAt @map("updated_at")
+0327:   isTestData         Boolean   @default(false) @map("is_test_data")
+0328:   approvalStatus     String    @default("DRAFT") @map("approval_status")
+0329:   approvalRecords    ApprovalRecord[]
+0330:   @@map("party_activist")
+0331: }
+0332: model ApprovalRecord {
+0333:   id          Int      @id @default(autoincrement())
+0334:   activistId  Int      @map("activist_id")
+0335:   action      String
+0336:   comment     String?
+0337:   approver    String
+0338:   createdAt   DateTime @default(now()) @map("created_at")
+0339:   activist    PartyActivist @relation(fields: [activistId], references: [id], onDelete: Cascade)
+0340:   @@map("approval_record")
+0341: }
+0342: // ===== 文件：packages/server/prisma/schema.prisma 结束 =====
+0343: // ===== 文件：packages/server/src/app.ts 开始 =====
+0344: import express from 'express';
+0345: import cors from 'cors';
+0346: import { activistRouter } from './routes/activist.routes.js';
+0347: import { statisticsRouter } from './routes/statistics.routes.js';
+0348: import { generatorRouter } from './routes/generator.routes.js';
+0349: import { importRouter } from './routes/import.routes.js';
+0350: import { approvalRouter } from './routes/approval.routes.js';
+0351: import { errorHandler } from './middlewares/error.middleware.js';
+0352: import { requestLogger } from './middlewares/logger.middleware.js';
+0353: const app = express();
+0354: const PORT = process.env.PORT || 3001;
+0355: app.use(cors());
+0356: app.use(express.json());
+0357: app.use(requestLogger);
+0358: app.use('/api/v1/activists', activistRouter);
+0359: app.use('/api/v1/statistics', statisticsRouter);
+0360: app.use('/api/v1/generator', generatorRouter);
+0361: app.use('/api/v1/import', importRouter);
+0362: app.use('/api/v1/approval', approvalRouter);
+0363: app.get('/api/health', (_req, res) => {
+0364:   res.json({ status: 'ok', timestamp: new Date().toISOString() });
+0365: });
+0366: app.use(errorHandler);
+0367: app.listen(PORT, () => {
+0368:   console.log(`Server running on http://localhost:${PORT}`);
+0369: });
+0370: export default app;
+0371: // ===== 文件：packages/server/src/app.ts 结束 =====
+0372: // ===== 文件：packages/server/src/constants/stage.ts 开始 =====
+0373: import type { PartyStage } from '@mh/shared';
+0374: export const DEFAULT_STAGE: PartyStage = 'ACTIVIST';
+0375: export const STAGE_LABEL_MAP: Record<PartyStage, string> = {
+0376:   ACTIVIST: '积极分子',
+0377:   DEVELOPMENT_TARGET: '发展对象',
+0378:   PROBATIONARY: '预备党员',
+0379: };
+0380: export const STAGE_EXPORT_TITLE_MAP: Record<PartyStage, string> = {
+0381:   ACTIVIST: '山东第一医科大学（山东省医学科学院）学生入党积极分子备案表',
+0382:   DEVELOPMENT_TARGET: '山东第一医科大学（山东省医学科学院）学生发展对象备案表',
+0383:   PROBATIONARY: '山东第一医科大学（山东省医学科学院）学生预备党员备案表',
+0384: };
+0385: export const STAGE_EXPORT_FILENAME_MAP: Record<PartyStage, string> = {
+0386:   ACTIVIST: '入党积极分子备案表',
+0387:   DEVELOPMENT_TARGET: '发展对象备案表',
+0388:   PROBATIONARY: '预备党员备案表',
+0389: };
+0390: export function resolveStage(value: unknown): PartyStage {
+0391:   const stage = String(value || '').toUpperCase();
+0392:   if (stage === 'DEVELOPMENT_TARGET' || stage === 'PROBATIONARY' || stage === 'ACTIVIST') {
+0393:     return stage;
+0394:   }
+0395:   return DEFAULT_STAGE;
+0396: }
+0397: // ===== 文件：packages/server/src/constants/stage.ts 结束 =====
+0398: // ===== 文件：packages/server/src/controllers/activist.controller.ts 开始 =====
+0399: import type { Request, Response } from 'express';
+0400: import { prisma } from '../lib/prisma.js';
+0401: import { activistSchema } from '@mh/shared';
+0402: import { validateBusinessRules } from '@mh/shared';
+0403: import { exportToExcel } from '../services/export.service.js';
+0404: import { resolveStage, STAGE_EXPORT_FILENAME_MAP } from '../constants/stage.js';
+0405: function parseSubmissionMode(value: unknown): 'DRAFT' | 'SUBMIT' | undefined {
+0406:   const mode = String(value || '').toUpperCase();
+0407:   if (mode === 'DRAFT' || mode === 'SUBMIT') {
+0408:     return mode;
+0409:   }
+0410:   return undefined;
+0411: }
+0412: async function getRecordByStage(id: number, stage: string) {
+0413:   const record = await prisma.partyActivist.findUnique({ where: { id } });
+0414:   if (!record || record.stage !== stage) {
+0415:     return null;
+0416:   }
+0417:   return record;
+0418: }
+0419: export async function getActivists(req: Request, res: Response) {
+0420:   try {
+0421:     const { page = 1, pageSize = 20, name, gender, grade, major, educationLevel, validationStatus, isTestData, approvalStatus } = req.query;
+0422:     const stage = resolveStage(req.query.stage);
+0423:     const where: Record<string, unknown> = { stage };
+0424:     if (name) where.name = { contains: name as string };
+0425:     if (gender) where.gender = gender;
+0426:     if (grade) where.grade = Number(grade);
+0427:     if (major) where.major = { contains: major as string };
+0428:     if (educationLevel) where.educationLevel = educationLevel;
+0429:     if (validationStatus) where.validationStatus = validationStatus;
+0430:     if (approvalStatus) where.approvalStatus = approvalStatus;
+0431:     if (isTestData !== undefined) where.isTestData = isTestData === 'true';
+0432:     const [list, total] = await Promise.all([
+0433:       prisma.partyActivist.findMany({
+0434:         where,
+0435:         skip: (Number(page) - 1) * Number(pageSize),
+0436:         take: Number(pageSize),
+0437:         orderBy: { createdAt: 'desc' },
+0438:       }),
+0439:       prisma.partyActivist.count({ where }),
+0440:     ]);
+0441:     res.json({
+0442:       code: 0,
+0443:       data: { list, total, page: Number(page), pageSize: Number(pageSize) },
+0444:       message: 'success',
+0445:     });
+0446:   } catch (error) {
+0447:     res.status(500).json({ code: 500, message: String(error) });
+0448:   }
+0449: }
+0450: export async function getActivistById(req: Request, res: Response) {
+0451:   try {
+0452:     const { id } = req.params;
+0453:     const stage = resolveStage(req.query.stage);
+0454:     const activist = await getRecordByStage(Number(id), stage);
+0455:     if (!activist) {
+0456:       return res.status(404).json({ code: 404, message: '记录不存在' });
+0457:     }
+0458:     res.json({ code: 0, data: activist, message: 'success' });
+0459:   } catch (error) {
+0460:     res.status(500).json({ code: 500, message: String(error) });
+0461:   }
+0462: }
+0463: export async function createActivist(req: Request, res: Response) {
+0464:   try {
+0465:     const stage = resolveStage(req.body.stage || req.query.stage);
+0466:     const submissionMode = parseSubmissionMode(req.body.submissionMode) || 'DRAFT';
+0467:     const parsed = activistSchema.safeParse(req.body);
+0468:     if (!parsed.success) {
+0469:       return res.status(422).json({
+0470:         code: 422,
+0471:         message: '校验失败',
+0472:         errors: parsed.error.errors.map(e => ({ field: e.path.join('.'), message: e.message })),
+0473:       });
+0474:     }
+0475:     const data = parsed.data;
+0476:     const validation = validateBusinessRules({
+0477:       birthDate: new Date(data.birthDate),
+0478:       applicationDate: new Date(data.applicationDate),
+0479:       activistDate: new Date(data.activistDate),
+0480:       grade: data.grade,
+0481:     });
+0482:     const activist = await prisma.partyActivist.create({
+0483:       data: {
+0484:         ...data,
+0485:         stage,
+0486:         approvalStatus: submissionMode === 'SUBMIT' ? 'PENDING' : 'DRAFT',
+0487:         birthDate: new Date(data.birthDate),
+0488:         applicationDate: new Date(data.applicationDate),
+0489:         activistDate: new Date(data.activistDate),
+0490:         ageAtApplication: validation.ageAtApplication,
+0491:         monthsToActivist: validation.monthsToActivist,
+0492:         validationStatus: validation.status,
+0493:         validationMessages: JSON.stringify(validation.messages),
+0494:       },
+0495:     });
+0496:     res.status(201).json({ code: 0, data: activist, message: '创建成功' });
+0497:   } catch (error) {
+0498:     res.status(500).json({ code: 500, message: String(error) });
+0499:   }
+0500: }
+0501: export async function updateActivist(req: Request, res: Response) {
+0502:   try {
+0503:     const { id } = req.params;
+0504:     const stage = resolveStage(req.body.stage || req.query.stage);
+0505:     const record = await getRecordByStage(Number(id), stage);
+0506:     if (!record) {
+0507:       return res.status(404).json({ code: 404, message: '记录不存在' });
+0508:     }
+0509:     const submissionMode = parseSubmissionMode(req.body.submissionMode);
+0510:     const parsed = activistSchema.safeParse(req.body);
+0511:     if (!parsed.success) {
+0512:       return res.status(422).json({
+0513:         code: 422,
+0514:         message: '校验失败',
+0515:         errors: parsed.error.errors.map(e => ({ field: e.path.join('.'), message: e.message })),
+0516:       });
+0517:     }
+0518:     const data = parsed.data;
+0519:     const validation = validateBusinessRules({
+0520:       birthDate: new Date(data.birthDate),
+0521:       applicationDate: new Date(data.applicationDate),
+0522:       activistDate: new Date(data.activistDate),
+0523:       grade: data.grade,
+0524:     });
+0525:     const activist = await prisma.partyActivist.update({
+0526:       where: { id: Number(id) },
+0527:       data: {
+0528:         ...data,
+0529:         stage,
+0530:         approvalStatus: submissionMode ? (submissionMode === 'SUBMIT' ? 'PENDING' : 'DRAFT') : record.approvalStatus,
+0531:         birthDate: new Date(data.birthDate),
+0532:         applicationDate: new Date(data.applicationDate),
+0533:         activistDate: new Date(data.activistDate),
+0534:         ageAtApplication: validation.ageAtApplication,
+0535:         monthsToActivist: validation.monthsToActivist,
+0536:         validationStatus: validation.status,
+0537:         validationMessages: JSON.stringify(validation.messages),
+0538:       },
+0539:     });
+0540:     res.json({ code: 0, data: activist, message: '更新成功' });
+0541:   } catch (error) {
+0542:     res.status(500).json({ code: 500, message: String(error) });
+0543:   }
+0544: }
+0545: export async function deleteActivist(req: Request, res: Response) {
+0546:   try {
+0547:     const { id } = req.params;
+0548:     const stage = resolveStage(req.query.stage);
+0549:     const record = await getRecordByStage(Number(id), stage);
+0550:     if (!record) {
+0551:       return res.status(404).json({ code: 404, message: '记录不存在' });
+0552:     }
+0553:     await prisma.partyActivist.delete({ where: { id: Number(id) } });
+0554:     res.json({ code: 0, data: null, message: '删除成功' });
+0555:   } catch (error) {
+0556:     res.status(500).json({ code: 500, message: String(error) });
+0557:   }
+0558: }
+0559: export async function batchDeleteActivists(req: Request, res: Response) {
+0560:   try {
+0561:     const { ids } = req.body;
+0562:     const stage = resolveStage(req.body.stage || req.query.stage);
+0563:     if (!Array.isArray(ids) || ids.length === 0) {
+0564:       return res.status(400).json({ code: 400, message: '请提供要删除的ID列表' });
+0565:     }
+0566:     const result = await prisma.partyActivist.deleteMany({
+0567:       where: { id: { in: ids.map(Number) }, stage },
+0568:     });
+0569:     res.json({ code: 0, data: { count: result.count }, message: `成功删除 ${result.count} 条记录` });
+0570:   } catch (error) {
+0571:     res.status(500).json({ code: 500, message: String(error) });
+0572:   }
+0573: }
+0574: export async function validateActivist(req: Request, res: Response) {
+0575:   try {
+0576:     const parsed = activistSchema.safeParse(req.body);
+0577:     if (!parsed.success) {
+0578:       return res.status(422).json({
+0579:         code: 422,
+0580:         message: '校验失败',
+0581:         errors: parsed.error.errors.map(e => ({ field: e.path.join('.'), message: e.message })),
+0582:       });
+0583:     }
+0584:     const data = parsed.data;
+0585:     const validation = validateBusinessRules({
+0586:       birthDate: new Date(data.birthDate),
+0587:       applicationDate: new Date(data.applicationDate),
+0588:       activistDate: new Date(data.activistDate),
+0589:       grade: data.grade,
+0590:     });
+0591:     res.json({ code: 0, data: validation, message: 'success' });
+0592:   } catch (error) {
+0593:     res.status(500).json({ code: 500, message: String(error) });
+0594:   }
+0595: }
+0596: export async function exportActivists(req: Request, res: Response) {
+0597:   try {
+0598:     const { isTestData } = req.query;
+0599:     const stage = resolveStage(req.query.stage);
+0600:     const where: Record<string, unknown> = { stage };
+0601:     if (isTestData !== undefined) where.isTestData = isTestData === 'true';
+0602:     const activists = await prisma.partyActivist.findMany({ where, orderBy: { id: 'asc' } });
+0603:     const buffer = await exportToExcel(activists, stage);
+0604:     const filename = `${STAGE_EXPORT_FILENAME_MAP[stage]}_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.xlsx`;
+0605:     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+0606:     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`);
+0607:     res.send(buffer);
+0608:   } catch (error) {
+0609:     res.status(500).json({ code: 500, message: String(error) });
+0610:   }
+0611: }
+0612: export async function deleteTestData(_req: Request, res: Response) {
+0613:   try {
+0614:     const stage = resolveStage(_req.query.stage);
+0615:     const result = await prisma.partyActivist.deleteMany({ where: { isTestData: true, stage } });
+0616:     res.json({ code: 0, data: { count: result.count }, message: `已删除 ${result.count} 条测试数据` });
+0617:   } catch (error) {
+0618:     res.status(500).json({ code: 500, message: String(error) });
+0619:   }
+0620: }
+0621: // ===== 文件：packages/server/src/controllers/activist.controller.ts 结束 =====
+0622: // ===== 文件：packages/server/src/controllers/approval.controller.ts 开始 =====
+0623: import type { Request, Response } from 'express';
+0624: import { prisma } from '../lib/prisma.js';
+0625: import { resolveStage } from '../constants/stage.js';
+0626: async function getRecordByStage(id: number, stage: string) {
+0627:   const record = await prisma.partyActivist.findUnique({ where: { id } });
+0628:   if (!record || record.stage !== stage) {
+0629:     return null;
+0630:   }
+0631:   return record;
+0632: }
+0633: export async function getApprovalList(req: Request, res: Response) {
+0634:   try {
+0635:     const { status, page = 1, pageSize = 20 } = req.query;
+0636:     const stage = resolveStage(req.query.stage);
+0637:     const where: Record<string, unknown> = { stage };
+0638:     if (status) where.approvalStatus = status;
+0639:     const [list, total] = await Promise.all([
+0640:       prisma.partyActivist.findMany({
+0641:         where,
+0642:         skip: (Number(page) - 1) * Number(pageSize),
+0643:         take: Number(pageSize),
+0644:         orderBy: { createdAt: 'desc' },
+0645:         include: { approvalRecords: { orderBy: { createdAt: 'desc' }, take: 1 } },
+0646:       }),
+0647:       prisma.partyActivist.count({ where }),
+0648:     ]);
+0649:     res.json({
+0650:       code: 0,
+0651:       data: { list, total, page: Number(page), pageSize: Number(pageSize) },
+0652:       message: 'success',
+0653:     });
+0654:   } catch (error) {
+0655:     res.status(500).json({ code: 500, message: String(error) });
+0656:   }
+0657: }
+0658: export async function approveActivist(req: Request, res: Response) {
+0659:   try {
+0660:     const { id } = req.params;
+0661:     const { action, comment, approver } = req.body;
+0662:     const stage = resolveStage(req.body.stage || req.query.stage);
+0663:     const record = await getRecordByStage(Number(id), stage);
+0664:     if (!record) {
+0665:       return res.status(404).json({ code: 404, message: '记录不存在' });
+0666:     }
+0667:     if (!['APPROVE', 'REJECT', 'RETURN'].includes(action)) {
+0668:       return res.status(400).json({ code: 400, message: '无效的审批动作' });
+0669:     }
+0670:     if (!approver) {
+0671:       return res.status(400).json({ code: 400, message: '审批人不能为空' });
+0672:     }
+0673:     const statusMap: Record<string, string> = {
+0674:       APPROVE: 'APPROVED',
+0675:       REJECT: 'REJECTED',
+0676:       RETURN: 'RETURNED',
+0677:     };
+0678:     const [activist] = await prisma.$transaction([
+0679:       prisma.partyActivist.update({
+0680:         where: { id: Number(id) },
+0681:         data: { approvalStatus: statusMap[action] },
+0682:       }),
+0683:       prisma.approvalRecord.create({
+0684:         data: {
+0685:           activistId: Number(id),
+0686:           action,
+0687:           comment: comment || null,
+0688:           approver,
+0689:         },
+0690:       }),
+0691:     ]);
+0692:     res.json({
+0693:       code: 0,
+0694:       data: activist,
+0695:       message: action === 'APPROVE' ? '审批通过' : action === 'REJECT' ? '已驳回' : '已退回',
+0696:     });
+0697:   } catch (error) {
+0698:     res.status(500).json({ code: 500, message: String(error) });
+0699:   }
+0700: }
+0701: export async function getApprovalRecords(req: Request, res: Response) {
+0702:   try {
+0703:     const { id } = req.params;
+0704:     const stage = resolveStage(req.query.stage);
+0705:     const activist = await getRecordByStage(Number(id), stage);
+0706:     if (!activist) {
+0707:       return res.status(404).json({ code: 404, message: '记录不存在' });
+0708:     }
+0709:     const records = await prisma.approvalRecord.findMany({
+0710:       where: { activistId: Number(id) },
+0711:       orderBy: { createdAt: 'desc' },
+0712:     });
+0713:     res.json({ code: 0, data: records, message: 'success' });
+0714:   } catch (error) {
+0715:     res.status(500).json({ code: 500, message: String(error) });
+0716:   }
+0717: }
+0718: export async function submitForApproval(req: Request, res: Response) {
+0719:   try {
+0720:     const { id } = req.params;
+0721:     const stage = resolveStage(req.body.stage || req.query.stage);
+0722:     const submitter = String(req.body.submitter || '系统提交');
+0723:     const comment = req.body.comment ? String(req.body.comment) : null;
+0724:     const record = await getRecordByStage(Number(id), stage);
+0725:     if (!record) {
+0726:       return res.status(404).json({ code: 404, message: '记录不存在' });
+0727:     }
+0728:     const [activist] = await prisma.$transaction([
+0729:       prisma.partyActivist.update({
+0730:         where: { id: Number(id) },
+0731:         data: { approvalStatus: 'PENDING' },
+0732:       }),
+0733:       prisma.approvalRecord.create({
+0734:         data: {
+0735:           activistId: Number(id),
+0736:           action: 'SUBMIT',
+0737:           comment,
+0738:           approver: submitter,
+0739:         },
+0740:       }),
+0741:     ]);
+0742:     res.json({ code: 0, data: activist, message: '已提交审批' });
+0743:   } catch (error) {
+0744:     res.status(500).json({ code: 500, message: String(error) });
+0745:   }
+0746: }
+0747: export async function getApprovalStats(req: Request, res: Response) {
+0748:   try {
+0749:     const stage = resolveStage(req.query.stage);
+0750:     const [pending, approved, rejected, returned] = await Promise.all([
+0751:       prisma.partyActivist.count({ where: { stage, approvalStatus: 'PENDING' } }),
+0752:       prisma.partyActivist.count({ where: { stage, approvalStatus: 'APPROVED' } }),
+0753:       prisma.partyActivist.count({ where: { stage, approvalStatus: 'REJECTED' } }),
+0754:       prisma.partyActivist.count({ where: { stage, approvalStatus: 'RETURNED' } }),
+0755:     ]);
+0756:     res.json({
+0757:       code: 0,
+0758:       data: { pending, approved, rejected, returned, total: pending + approved + rejected + returned },
+0759:       message: 'success',
+0760:     });
+0761:   } catch (error) {
+0762:     res.status(500).json({ code: 500, message: String(error) });
+0763:   }
+0764: }
+0765: // ===== 文件：packages/server/src/controllers/approval.controller.ts 结束 =====
+0766: // ===== 文件：packages/server/src/controllers/generator.controller.ts 开始 =====
+0767: import type { Request, Response } from 'express';
+0768: import { prisma } from '../lib/prisma.js';
+0769: import { generateActivists } from '../generators/activist.generator.js';
+0770: import { resolveStage } from '../constants/stage.js';
+0771: export async function generateTestData(req: Request, res: Response) {
+0772:   try {
+0773:     const { count = 10 } = req.body;
+0774:     const stage = resolveStage(req.body.stage || req.query.stage);
+0775:     const num = Math.min(Math.max(1, Number(count)), 1000);
+0776:     const data = generateActivists(num, stage);
+0777:     const result = await prisma.partyActivist.createMany({
+0778:       data: data.map(item => ({
+0779:         ...item,
+0780:         isTestData: true,
+0781:       })),
+0782:     });
+0783:     res.json({
+0784:       code: 0,
+0785:       data: { count: result.count },
+0786:       message: `成功生成 ${result.count} 条测试数据`,
+0787:     });
+0788:   } catch (error) {
+0789:     res.status(500).json({ code: 500, message: String(error) });
+0790:   }
+0791: }
+0792: // ===== 文件：packages/server/src/controllers/generator.controller.ts 结束 =====
+0793: // ===== 文件：packages/server/src/controllers/import.controller.ts 开始 =====
+0794: import type { Request, Response } from 'express';
+0795: import { prisma } from '../lib/prisma.js';
+0796: import { parseExcelFile } from '../services/import.service.js';
+0797: import { resolveStage } from '../constants/stage.js';
+0798: export async function importFromExcel(req: Request, res: Response) {
+0799:   try {
+0800:     if (!req.file) {
+0801:       return res.status(400).json({ code: 400, message: '请上传Excel文件' });
+0802:     }
+0803:     const stage = resolveStage(req.body.stage || req.query.stage);
+0804:     const buffer = req.file.buffer;
+0805:     const result = await parseExcelFile(buffer as Buffer, stage);
+0806:     if (result.data.length === 0) {
+0807:       return res.status(422).json({
+0808:         code: 422,
+0809:         message: '未解析到有效数据',
+0810:         errors: result.errors,
+0811:       });
+0812:     }
+0813:     const created = await prisma.partyActivist.createMany({
+0814:       data: result.data,
+0815:     });
+0816:     res.json({
+0817:       code: 0,
+0818:       data: {
+0819:         total: result.success + result.failed,
+0820:         success: created.count,
+0821:         failed: result.failed,
+0822:         errors: result.errors.slice(0, 10),
+0823:       },
+0824:       message: `成功导入 ${created.count} 条，失败 ${result.failed} 条`,
+0825:     });
+0826:   } catch (error) {
+0827:     res.status(500).json({ code: 500, message: String(error) });
+0828:   }
+0829: }
+0830: // ===== 文件：packages/server/src/controllers/import.controller.ts 结束 =====
+0831: // ===== 文件：packages/server/src/controllers/statistics.controller.ts 开始 =====
+0832: import type { Request, Response } from 'express';
+0833: import { prisma } from '../lib/prisma.js';
+0834: import { resolveStage, STAGE_LABEL_MAP } from '../constants/stage.js';
+0835: export async function getOverview(req: Request, res: Response) {
+0836:   try {
+0837:     const stage = resolveStage(req.query.stage);
+0838:     const where = { stage };
+0839:     const now = new Date();
+0840:     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+0841:     const [total, thisMonth, passedCount, scores, submitted, approved, pending, abnormal] = await Promise.all([
+0842:       prisma.partyActivist.count({ where }),
+0843:       prisma.partyActivist.count({ where: { ...where, createdAt: { gte: startOfMonth } } }),
+0844:       prisma.partyActivist.count({ where: { ...where, validationStatus: 'PASSED' } }),
+0845:       prisma.partyActivist.aggregate({ where, _avg: { trainingScore: true } }),
+0846:       prisma.partyActivist.count({ where: { ...where, approvalStatus: { not: 'DRAFT' } } }),
+0847:       prisma.partyActivist.count({ where: { ...where, approvalStatus: 'APPROVED' } }),
+0848:       prisma.partyActivist.count({ where: { ...where, approvalStatus: 'PENDING' } }),
+0849:       prisma.partyActivist.count({ where: { ...where, validationStatus: { in: ['WARNING', 'FAILED'] } } }),
+0850:     ]);
+0851:     const passRate = total > 0 ? Math.round((passedCount / total) * 100) : 0;
+0852:     const avgScore = Math.round(scores._avg?.trainingScore || 0);
+0853:     res.json({
+0854:       code: 0,
+0855:       data: { total, thisMonth, passRate, avgScore, submitted, approved, pending, abnormal },
+0856:       message: 'success',
+0857:     });
+0858:   } catch (error) {
+0859:     res.status(500).json({ code: 500, message: String(error) });
+0860:   }
+0861: }
+0862: export async function getByEducationLevel(req: Request, res: Response) {
+0863:   try {
+0864:     const stage = resolveStage(req.query.stage);
+0865:     const data = await prisma.partyActivist.groupBy({
+0866:       where: { stage },
+0867:       by: ['educationLevel'],
+0868:       _count: { id: true },
+0869:     });
+0870:     const labelMap: Record<string, string> = {
+0871:       UNDERGRADUATE: '本科',
+0872:       MASTER: '硕士研究生',
+0873:       DOCTOR: '博士研究生',
+0874:     };
+0875:     res.json({
+0876:       code: 0,
+0877:       data: data.map(item => ({
+0878:         name: labelMap[item.educationLevel] || item.educationLevel,
+0879:         value: item._count?.id || 0,
+0880:       })),
+0881:       message: 'success',
+0882:     });
+0883:   } catch (error) {
+0884:     res.status(500).json({ code: 500, message: String(error) });
+0885:   }
+0886: }
+0887: export async function getByGrade(req: Request, res: Response) {
+0888:   try {
+0889:     const stage = resolveStage(req.query.stage);
+0890:     const data = await prisma.partyActivist.groupBy({
+0891:       where: { stage },
+0892:       by: ['grade'],
+0893:       _count: { id: true },
+0894:       orderBy: { grade: 'asc' },
+0895:     });
+0896:     res.json({
+0897:       code: 0,
+0898:       data: data.map(item => ({
+0899:         name: String(item.grade),
+0900:         value: item._count?.id || 0,
+0901:       })),
+0902:       message: 'success',
+0903:     });
+0904:   } catch (error) {
+0905:     res.status(500).json({ code: 500, message: String(error) });
+0906:   }
+0907: }
+0908: export async function getByGender(req: Request, res: Response) {
+0909:   try {
+0910:     const stage = resolveStage(req.query.stage);
+0911:     const data = await prisma.partyActivist.groupBy({
+0912:       where: { stage },
+0913:       by: ['gender'],
+0914:       _count: { id: true },
+0915:     });
+0916:     const labelMap: Record<string, string> = { MALE: '男', FEMALE: '女' };
+0917:     res.json({
+0918:       code: 0,
+0919:       data: data.map(item => ({
+0920:         name: labelMap[item.gender] || item.gender,
+0921:         value: item._count?.id || 0,
+0922:       })),
+0923:       message: 'success',
+0924:     });
+0925:   } catch (error) {
+0926:     res.status(500).json({ code: 500, message: String(error) });
+0927:   }
+0928: }
+0929: export async function getByEthnicity(req: Request, res: Response) {
+0930:   try {
+0931:     const stage = resolveStage(req.query.stage);
+0932:     const data = await prisma.partyActivist.groupBy({
+0933:       where: { stage },
+0934:       by: ['ethnicity'],
+0935:       _count: { id: true },
+0936:       orderBy: { _count: { id: 'desc' } },
+0937:       take: 10,
+0938:     });
+0939:     res.json({
+0940:       code: 0,
+0941:       data: data.map(item => ({
+0942:         name: item.ethnicity,
+0943:         value: item._count?.id || 0,
+0944:       })),
+0945:       message: 'success',
+0946:     });
+0947:   } catch (error) {
+0948:     res.status(500).json({ code: 500, message: String(error) });
+0949:   }
+0950: }
+0951: export async function getMonthlyTrend(req: Request, res: Response) {
+0952:   try {
+0953:     const stage = resolveStage(req.query.stage);
+0954:     const now = new Date();
+0955:     const months: { name: string; value: number }[] = [];
+0956:     for (let i = 5; i >= 0; i--) {
+0957:       const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
+0958:       const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+0959:       const count = await prisma.partyActivist.count({
+0960:         where: { stage, createdAt: { gte: start, lt: end } },
+0961:       });
+0962:       months.push({
+0963:         name: `${start.getMonth() + 1}月`,
+0964:         value: count,
+0965:       });
+0966:     }
+0967:     res.json({ code: 0, data: months, message: 'success' });
+0968:   } catch (error) {
+0969:     res.status(500).json({ code: 500, message: String(error) });
+0970:   }
+0971: }
+0972: export async function getPlatformOverview(_req: Request, res: Response) {
+0973:   try {
+0974:     const now = new Date();
+0975:     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+0976:     const stages = ['ACTIVIST', 'DEVELOPMENT_TARGET', 'PROBATIONARY'] as const;
+0977:     const [total, thisMonth, pending, approved, abnormal, stageItems] = await Promise.all([
+0978:       prisma.partyActivist.count(),
+0979:       prisma.partyActivist.count({ where: { createdAt: { gte: startOfMonth } } }),
+0980:       prisma.partyActivist.count({ where: { approvalStatus: 'PENDING' } }),
+0981:       prisma.partyActivist.count({ where: { approvalStatus: 'APPROVED' } }),
+0982:       prisma.partyActivist.count({ where: { validationStatus: { in: ['WARNING', 'FAILED'] } } }),
+0983:       Promise.all(stages.map(async (stage) => {
+0984:         const [stageTotal, stageThisMonth, stagePending, stageApproved] = await Promise.all([
+0985:           prisma.partyActivist.count({ where: { stage } }),
+0986:           prisma.partyActivist.count({ where: { stage, createdAt: { gte: startOfMonth } } }),
+0987:           prisma.partyActivist.count({ where: { stage, approvalStatus: 'PENDING' } }),
+0988:           prisma.partyActivist.count({ where: { stage, approvalStatus: 'APPROVED' } }),
+0989:         ]);
+0990:         return {
+0991:           stage,
+0992:           label: STAGE_LABEL_MAP[stage],
+0993:           total: stageTotal,
+0994:           thisMonth: stageThisMonth,
+0995:           pending: stagePending,
+0996:           approved: stageApproved,
+0997:         };
+0998:       })),
+0999:     ]);
+1000:     res.json({
+1001:       code: 0,
+1002:       data: {
+1003:         total,
+1004:         thisMonth,
+1005:         pending,
+1006:         approved,
+1007:         abnormal,
+1008:         stages: stageItems,
+1009:       },
+1010:       message: 'success',
+1011:     });
+1012:   } catch (error) {
+1013:     res.status(500).json({ code: 500, message: String(error) });
+1014:   }
+1015: }
+1016: // ===== 文件：packages/server/src/controllers/statistics.controller.ts 结束 =====
+1017: // ===== 文件：packages/server/src/generators/activist.generator.ts 开始 =====
+1018: import { validateBusinessRules } from '@mh/shared';
+1019: const APPROVAL_STATUSES = ['DRAFT', 'PENDING', 'APPROVED', 'RETURNED'] as const;
+1020: const SURNAMES = ['王', '李', '张', '刘', '陈', '杨', '赵', '黄', '周', '吴', '徐', '孙', '马', '朱', '胡', '郭', '何', '林', '罗', '郑'];
+1021: const GIVEN_NAMES_MALE = ['伟', '强', '磊', '军', '勇', '杰', '涛', '明', '辉', '鹏', '浩', '宇', '俊', '波', '刚'];
+1022: const GIVEN_NAMES_FEMALE = ['芳', '娜', '敏', '静', '丽', '艳', '霞', '秀', '娟', '英', '华', '慧', '婷', '雪', '琳'];
+1023: const MAJORS = ['临床医学', '护理学', '药学', '医学影像学', '预防医学', '口腔医学', '医学检验技术', '康复治疗学', '麻醉学', '眼视光学'];
+1024: const CITIES = ['济南', '青岛', '烟台', '潍坊', '临沂', '济宁', '泰安', '威海', '淄博', '枣庄', '东营', '日照', '德州', '聊城', '滨州', '菏泽'];
+1025: const POSITIONS = ['班长', '副班长', '团支书', '学习委员', '生活委员', '文艺委员', '体育委员', null, null, null, null, null];
+1026: const MINORITIES = ['蒙古', '回', '藏', '维吾尔', '苗', '彝', '壮', '满', '朝鲜', '土家'];
+1027: function randomInt(min: number, max: number): number {
+1028:   return Math.floor(Math.random() * (max - min + 1)) + min;
+1029: }
+1030: function randomChoice<T>(arr: readonly T[]): T {
+1031:   return arr[Math.floor(Math.random() * arr.length)];
+1032: }
+1033: function randomDate(start: Date, end: Date): Date {
+1034:   const time = start.getTime() + Math.random() * (end.getTime() - start.getTime());
+1035:   return new Date(time);
+1036: }
+1037: function addMonths(date: Date, months: number): Date {
+1038:   const d = new Date(date);
+1039:   d.setMonth(d.getMonth() + months);
+1040:   return d;
+1041: }
+1042: function normalRandom(mean: number, stdDev: number): number {
+1043:   let u = 0, v = 0;
+1044:   while (u === 0) u = Math.random();
+1045:   while (v === 0) v = Math.random();
+1046:   const num = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+1047:   return num * stdDev + mean;
+1048: }
+1049: interface GeneratedActivist {
+1050:   stage: string;
+1051:   name: string;
+1052:   gender: string;
+1053:   birthDate: Date;
+1054:   ethnicity: string;
+1055:   nativePlace: string;
+1056:   major: string;
+1057:   grade: number;
+1058:   classNo: string;
+1059:   educationLevel: string;
+1060:   position: string | null;
+1061:   applicationDate: Date;
+1062:   activistDate: Date;
+1063:   trainingScore: number | null;
+1064:   ageAtApplication: number;
+1065:   monthsToActivist: number;
+1066:   validationStatus: string;
+1067:   validationMessages: string;
+1068:   approvalStatus: string;
+1069: }
+1070: function generateOne(stage: string): GeneratedActivist {
+1071:   const gender = Math.random() > 0.4 ? 'FEMALE' : 'MALE';
+1072:   const givenNames = gender === 'MALE' ? GIVEN_NAMES_MALE : GIVEN_NAMES_FEMALE;
+1073:   const name = randomChoice(SURNAMES) + randomChoice(givenNames) + (Math.random() > 0.5 ? randomChoice(givenNames) : '');
+1074:   const currentYear = new Date().getFullYear();
+1075:   const grade = randomInt(currentYear - 4, currentYear);
+1076:   const birthYear = grade - randomInt(18, 22);
+1077:   const birthDate = randomDate(new Date(birthYear, 0, 1), new Date(birthYear, 11, 31));
+1078:   const enrollDate = new Date(grade, 8, 1);
+1079:   const applicationDate = addMonths(enrollDate, randomInt(3, 18));
+1080:   const activistDate = addMonths(applicationDate, randomInt(2, 6));
+1081:   const educationLevel = Math.random() < 0.7 ? 'UNDERGRADUATE' : (Math.random() < 0.85 ? 'MASTER' : 'DOCTOR');
+1082:   const ethnicity = Math.random() > 0.1 ? '汉' : randomChoice(MINORITIES);
+1083:   const position = randomChoice(POSITIONS);
+1084:   const trainingScore = Math.round(Math.min(100, Math.max(60, normalRandom(80, 8))));
+1085:   const validation = validateBusinessRules({
+1086:     birthDate,
+1087:     applicationDate,
+1088:     activistDate,
+1089:     grade,
+1090:   });
+1091:   return {
+1092:     stage,
+1093:     name,
+1094:     gender,
+1095:     birthDate,
+1096:     ethnicity,
+1097:     nativePlace: `山东${randomChoice(CITIES)}`,
+1098:     major: randomChoice(MAJORS),
+1099:     grade,
+1100:     classNo: String(randomInt(1, 10)),
+1101:     educationLevel,
+1102:     position,
+1103:     applicationDate,
+1104:     activistDate,
+1105:     trainingScore,
+1106:     ageAtApplication: validation.ageAtApplication,
+1107:     monthsToActivist: validation.monthsToActivist,
+1108:     validationStatus: validation.status,
+1109:     validationMessages: JSON.stringify(validation.messages),
+1110:     approvalStatus: randomChoice(APPROVAL_STATUSES),
+1111:   };
+1112: }
+1113: export function generateActivists(count: number, stage: string): GeneratedActivist[] {
+1114:   return Array.from({ length: count }, () => generateOne(stage));
+1115: }
+1116: // ===== 文件：packages/server/src/generators/activist.generator.ts 结束 =====
+1117: // ===== 文件：packages/server/src/lib/prisma.ts 开始 =====
+1118: import { PrismaClient } from '@prisma/client';
+1119: export const prisma = new PrismaClient();
+1120: // ===== 文件：packages/server/src/lib/prisma.ts 结束 =====
+1121: // ===== 文件：packages/server/src/middlewares/error.middleware.ts 开始 =====
+1122: import type { Request, Response, NextFunction } from 'express';
+1123: import { ZodError } from 'zod';
+1124: export class AppError extends Error {
+1125:   constructor(
+1126:     public statusCode: number,
+1127:     public message: string,
+1128:     public code?: string
+1129:   ) {
+1130:     super(message);
+1131:     this.name = 'AppError';
+1132:   }
+1133: }
+1134: export class ValidationError extends AppError {
+1135:   constructor(
+1136:     public message: string,
+1137:     public errors: { field: string; message: string }[]
+1138:   ) {
+1139:     super(422, message, 'VALIDATION_ERROR');
+1140:     this.name = 'ValidationError';
+1141:   }
+1142: }
+1143: export class NotFoundError extends AppError {
+1144:   constructor(resource: string = '资源') {
+1145:     super(404, `${resource}不存在`, 'NOT_FOUND');
+1146:     this.name = 'NotFoundError';
+1147:   }
+1148: }
+1149: export class BadRequestError extends AppError {
+1150:   constructor(message: string = '请求参数错误') {
+1151:     super(400, message, 'BAD_REQUEST');
+1152:     this.name = 'BadRequestError';
+1153:   }
+1154: }
+1155: interface ErrorResponse {
+1156:   code: number;
+1157:   message: string;
+1158:   errors?: { field: string; message: string }[];
+1159:   stack?: string;
+1160: }
+1161: export function errorHandler(
+1162:   err: Error,
+1163:   _req: Request,
+1164:   res: Response,
+1165:   _next: NextFunction
+1166: ): void {
+1167:   console.error(`[Error] ${err.name}: ${err.message}`);
+1168:   if (process.env.NODE_ENV !== 'production') {
+1169:     console.error(err.stack);
+1170:   }
+1171:   const response: ErrorResponse = {
+1172:     code: 500,
+1173:     message: '服务器内部错误',
+1174:   };
+1175:   if (err instanceof AppError) {
+1176:     response.code = err.statusCode;
+1177:     response.message = err.message;
+1178:     if (err instanceof ValidationError) {
+1179:       response.errors = err.errors;
+1180:     }
+1181:   } else if (err instanceof ZodError) {
+1182:     response.code = 422;
+1183:     response.message = '数据校验失败';
+1184:     response.errors = err.errors.map(e => ({
+1185:       field: e.path.join('.'),
+1186:       message: e.message,
+1187:     }));
+1188:   } else if (err.name === 'PrismaClientKnownRequestError') {
+1189:     const prismaErr = err as { code?: string };
+1190:     if (prismaErr.code === 'P2025') {
+1191:       response.code = 404;
+1192:       response.message = '记录不存在';
+1193:     } else if (prismaErr.code === 'P2002') {
+1194:       response.code = 409;
+1195:       response.message = '数据已存在';
+1196:     }
+1197:   }
+1198:   if (process.env.NODE_ENV !== 'production' && response.code === 500) {
+1199:     response.stack = err.stack;
+1200:   }
+1201:   res.status(response.code).json(response);
+1202: }
+1203: export function asyncHandler(
+1204:   fn: (req: Request, res: Response, next: NextFunction) => Promise<void>
+1205: ) {
+1206:   return (req: Request, res: Response, next: NextFunction) => {
+1207:     Promise.resolve(fn(req, res, next)).catch(next);
+1208:   };
+1209: }
+1210: // ===== 文件：packages/server/src/middlewares/error.middleware.ts 结束 =====
+1211: // ===== 文件：packages/server/src/middlewares/logger.middleware.ts 开始 =====
+1212: import type { Request, Response, NextFunction } from 'express';
+1213: const colors = {
+1214:   reset: '\x1b[0m',
+1215:   green: '\x1b[32m',
+1216:   yellow: '\x1b[33m',
+1217:   red: '\x1b[31m',
+1218:   cyan: '\x1b[36m',
+1219:   gray: '\x1b[90m',
+1220: };
+1221: function getStatusColor(status: number): string {
+1222:   if (status >= 500) return colors.red;
+1223:   if (status >= 400) return colors.yellow;
+1224:   if (status >= 300) return colors.cyan;
+1225:   return colors.green;
+1226: }
+1227: function formatDate(): string {
+1228:   const now = new Date();
+1229:   return now.toISOString().replace('T', ' ').slice(0, 19);
+1230: }
+1231: export function requestLogger(req: Request, res: Response, next: NextFunction): void {
+1232:   const start = Date.now();
+1233:   const { method, url } = req;
+1234:   res.on('finish', () => {
+1235:     const duration = Date.now() - start;
+1236:     const { statusCode } = res;
+1237:     const statusColor = getStatusColor(statusCode);
+1238:     console.log(
+1239:       `${colors.gray}[${formatDate()}]${colors.reset} ` +
+1240:       `${statusColor}${statusCode}${colors.reset} ` +
+1241:       `${method.padEnd(7)} ${url} ` +
+1242:       `${colors.gray}${duration}ms${colors.reset}`
+1243:     );
+1244:   });
+1245:   next();
+1246: }
+1247: // ===== 文件：packages/server/src/middlewares/logger.middleware.ts 结束 =====
+1248: // ===== 文件：packages/server/src/routes/activist.routes.ts 开始 =====
+1249: import { Router } from 'express';
+1250: import {
+1251:   getActivists,
+1252:   getActivistById,
+1253:   createActivist,
+1254:   updateActivist,
+1255:   deleteActivist,
+1256:   batchDeleteActivists,
+1257:   validateActivist,
+1258:   exportActivists,
+1259:   deleteTestData,
+1260: } from '../controllers/activist.controller.js';
+1261: export const activistRouter = Router();
+1262: activistRouter.get('/', getActivists);
+1263: activistRouter.get('/export', exportActivists);
+1264: activistRouter.post('/validate', validateActivist);
+1265: activistRouter.post('/batch-delete', batchDeleteActivists);
+1266: activistRouter.delete('/test-data', deleteTestData);
+1267: activistRouter.get('/:id', getActivistById);
+1268: activistRouter.post('/', createActivist);
+1269: activistRouter.put('/:id', updateActivist);
+1270: activistRouter.delete('/:id', deleteActivist);
+1271: // ===== 文件：packages/server/src/routes/activist.routes.ts 结束 =====
+1272: // ===== 文件：packages/server/src/routes/approval.routes.ts 开始 =====
+1273: import { Router } from 'express';
+1274: import {
+1275:   getApprovalList,
+1276:   approveActivist,
+1277:   getApprovalRecords,
+1278:   submitForApproval,
+1279:   getApprovalStats,
+1280: } from '../controllers/approval.controller.js';
+1281: export const approvalRouter = Router();
+1282: approvalRouter.get('/', getApprovalList);
+1283: approvalRouter.get('/stats', getApprovalStats);
+1284: approvalRouter.get('/:id/records', getApprovalRecords);
+1285: approvalRouter.post('/:id/submit', submitForApproval);
+1286: approvalRouter.post('/:id/approve', approveActivist);
+1287: // ===== 文件：packages/server/src/routes/approval.routes.ts 结束 =====
+1288: // ===== 文件：packages/server/src/routes/import.routes.ts 开始 =====
+1289: import { Router } from 'express';
+1290: import multer from 'multer';
+1291: import { importFromExcel } from '../controllers/import.controller.js';
+1292: const upload = multer({
+1293:   storage: multer.memoryStorage(),
+1294:   limits: { fileSize: 10 * 1024 * 1024 },
+1295:   fileFilter: (_req, file, cb) => {
+1296:     if (file.mimetype === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
+1297:         file.mimetype === 'application/vnd.ms-excel' ||
+1298:         file.originalname.endsWith('.xlsx') ||
+1299:         file.originalname.endsWith('.xls')) {
+1300:       cb(null, true);
+1301:     } else {
+1302:       cb(new Error('只支持 Excel 文件格式'));
+1303:     }
+1304:   },
+1305: });
+1306: export const importRouter = Router();
+1307: importRouter.post('/excel', upload.single('file'), importFromExcel);
+1308: // ===== 文件：packages/server/src/routes/import.routes.ts 结束 =====
+1309: // ===== 文件：packages/server/src/routes/statistics.routes.ts 开始 =====
+1310: import { Router } from 'express';
+1311: import {
+1312:   getOverview,
+1313:   getPlatformOverview,
+1314:   getByEducationLevel,
+1315:   getByGrade,
+1316:   getByGender,
+1317:   getByEthnicity,
+1318:   getMonthlyTrend,
+1319: } from '../controllers/statistics.controller.js';
+1320: export const statisticsRouter = Router();
+1321: statisticsRouter.get('/overview', getOverview);
+1322: statisticsRouter.get('/platform-overview', getPlatformOverview);
+1323: statisticsRouter.get('/by-education', getByEducationLevel);
+1324: statisticsRouter.get('/by-grade', getByGrade);
+1325: statisticsRouter.get('/by-gender', getByGender);
+1326: statisticsRouter.get('/by-ethnicity', getByEthnicity);
+1327: statisticsRouter.get('/monthly-trend', getMonthlyTrend);
+1328: // ===== 文件：packages/server/src/routes/statistics.routes.ts 结束 =====
+1329: // ===== 文件：packages/server/src/services/export.service.ts 开始 =====
+1330: import ExcelJS from 'exceljs';
+1331: import type { PartyActivist } from '@prisma/client';
+1332: import type { PartyStage } from '@mh/shared';
+1333: import { STAGE_EXPORT_TITLE_MAP } from '../constants/stage.js';
+1334: const EDUCATION_LABELS: Record<string, string> = {
+1335:   UNDERGRADUATE: '本科',
+1336:   MASTER: '硕士研究生',
+1337:   DOCTOR: '博士研究生',
+1338: };
+1339: const GENDER_LABELS: Record<string, string> = {
+1340:   MALE: '男',
+1341:   FEMALE: '女',
+1342: };
+1343: const STAGE_DATE_HEADER_MAP: Record<PartyStage, string> = {
+1344:   ACTIVIST: '确定为入党积极分子时间(年月日)',
+1345:   DEVELOPMENT_TARGET: '确定为发展对象时间(年月日)',
+1346:   PROBATIONARY: '接收为预备党员时间(年月日)',
+1347: };
+1348: export async function exportToExcel(activists: PartyActivist[], stage: PartyStage): Promise<Buffer> {
+1349:   const workbook = new ExcelJS.Workbook();
+1350:   const sheet = workbook.addWorksheet('Sheet2 (2)');
+1351:   sheet.columns = [
+1352:     { width: 6 },   // A 序号
+1353:     { width: 10 },  // B 姓名
+1354:     { width: 6 },   // C 性别
+1355:     { width: 14 },  // D 出生年月日
+1356:     { width: 6 },   // E 民族
+1357:     { width: 12 },  // F 籍贯
+1358:     { width: 14 },  // G 专业
+1359:     { width: 8 },   // H 年级
+1360:     { width: 6 },   // I 班级
+1361:     { width: 22 },  // J 本科/硕士研究生/博士研究生
+1362:     { width: 10 },  // K 职务
+1363:     { width: 18 },  // L 入党申请书时间
+1364:     { width: 22 },  // M 确定为入党积极分子时间
+1365:     { width: 12 },  // N 党校培训成绩
+1366:     { width: 8 },   // O 校验（年龄）
+1367:     { width: 14 },  // P 校验（是否满足两个月）
+1368:   ];
+1369:   sheet.mergeCells('A1:P1');
+1370:   const titleCell = sheet.getCell('A1');
+1371:   titleCell.value = STAGE_EXPORT_TITLE_MAP[stage];
+1372:   titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+1373:   titleCell.font = { bold: true, size: 20 };
+1374:   sheet.getRow(1).height = 40;
+1375:   sheet.mergeCells('A2:P2');
+1376:   const signCell = sheet.getCell('A2');
+1377:   signCell.value = '  党委盖章                 党委书记签字：              填表时间：     年   月   日';
+1378:   signCell.alignment = { horizontal: 'center', vertical: 'middle' };
+1379:   signCell.font = { bold: true, size: 14 };
+1380:   sheet.getRow(2).height = 30;
+1381:   const headers = [
+1382:     '序号', '姓名', '性别', '出生年月日', '民族', '籍贯',
+1383:     '专业', '年级', '班级', '本科/硕士研究生/博士研究生',
+1384:     '职务', '入党申请书时间(年月日)', STAGE_DATE_HEADER_MAP[stage], '党校培训成绩',
+1385:     '校验', ''
+1386:   ];
+1387:   const headerRow = sheet.getRow(3);
+1388:   headers.forEach((header, idx) => {
+1389:     headerRow.getCell(idx + 1).value = header;
+1390:   });
+1391:   sheet.mergeCells('O3:P3');
+1392:   headerRow.eachCell((cell, colNumber) => {
+1393:     cell.font = { bold: true, size: 10 };
+1394:     cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+1395:     cell.border = {
+1396:       top: { style: 'thin' },
+1397:       left: { style: 'thin' },
+1398:       bottom: { style: 'thin' },
+1399:       right: { style: 'thin' },
+1400:     };
+1401:     if (colNumber === 15) {
+1402:       cell.border.right = { style: 'thin' };
+1403:     }
+1404:   });
+1405:   headerRow.height = 40;
+1406:   activists.forEach((item, index) => {
+1407:     const row = sheet.addRow([
+1408:       index + 1,
+1409:       item.name,
+1410:       GENDER_LABELS[item.gender] || item.gender,
+1411:       item.birthDate,
+1412:       item.ethnicity,
+1413:       item.nativePlace,
+1414:       item.major,
+1415:       item.grade,
+1416:       item.classNo,
+1417:       EDUCATION_LABELS[item.educationLevel] || item.educationLevel,
+1418:       item.position || '',
+1419:       item.applicationDate,
+1420:       item.activistDate,
+1421:       item.trainingScore ?? '',
+1422:       item.ageAtApplication ?? '',
+1423:       item.monthsToActivist ?? '',
+1424:     ]);
+1425:     row.eachCell((cell, colNumber) => {
+1426:       cell.font = { size: 11 };
+1427:       cell.alignment = { horizontal: 'center', vertical: 'middle' };
+1428:       cell.border = {
+1429:         top: { style: 'thin' },
+1430:         left: { style: 'thin' },
+1431:         bottom: { style: 'thin' },
+1432:         right: { style: 'thin' },
+1433:       };
+1434:       if (colNumber === 4 || colNumber === 12 || colNumber === 13) {
+1435:         cell.numFmt = 'YYYY-MM-DD';
+1436:       }
+1437:     });
+1438:   });
+1439:   const buffer = await workbook.xlsx.writeBuffer();
+1440:   return buffer as unknown as Buffer;
+1441: }
+1442: // ===== 文件：packages/server/src/services/export.service.ts 结束 =====
+1443: // ===== 文件：packages/server/src/services/import.service.ts 开始 =====
+1444: import ExcelJS from 'exceljs';
+1445: import { activistBaseSchema } from '@mh/shared';
+1446: import { validateBusinessRules } from '@mh/shared';
+1447: import type { ActivistInput } from '@mh/shared';
+1448: interface ImportResult {
+1449:   success: number;
+1450:   failed: number;
+1451:   errors: { row: number; message: string }[];
+1452:   data: ParsedActivist[];
+1453: }
+1454: interface ParsedActivist {
+1455:   stage: string;
+1456:   name: string;
+1457:   gender: string;
+1458:   birthDate: Date;
+1459:   ethnicity: string;
+1460:   nativePlace: string;
+1461:   major: string;
+1462:   grade: number;
+1463:   classNo: string;
+1464:   educationLevel: string;
+1465:   position: string | null;
+1466:   applicationDate: Date;
+1467:   activistDate: Date;
+1468:   trainingScore: number | null;
+1469:   ageAtApplication: number;
+1470:   monthsToActivist: number;
+1471:   validationStatus: string;
+1472:   validationMessages: string;
+1473: }
+1474: const GENDER_MAP: Record<string, string> = { '男': 'MALE', '女': 'FEMALE' };
+1475: const EDUCATION_MAP: Record<string, string> = {
+1476:   '本科': 'UNDERGRADUATE',
+1477:   '硕士研究生': 'MASTER',
+1478:   '硕士': 'MASTER',
+1479:   '博士研究生': 'DOCTOR',
+1480:   '博士': 'DOCTOR',
+1481: };
+1482: function parseDate(value: unknown): Date | null {
+1483:   if (!value) return null;
+1484:   if (value instanceof Date) return value;
+1485:   if (typeof value === 'number') {
+1486:     const date = new Date((value - 25569) * 86400 * 1000);
+1487:     return isNaN(date.getTime()) ? null : date;
+1488:   }
+1489:   if (typeof value === 'string') {
+1490:     const date = new Date(value);
+1491:     return isNaN(date.getTime()) ? null : date;
+1492:   }
+1493:   return null;
+1494: }
+1495: function parseNumber(value: unknown): number | null {
+1496:   if (value === null || value === undefined || value === '') return null;
+1497:   const num = Number(value);
+1498:   return isNaN(num) ? null : num;
+1499: }
+1500: export async function parseExcelFile(buffer: Buffer, stage: string): Promise<ImportResult> {
+1501:   const workbook = new ExcelJS.Workbook();
+1502:   const loadInput = buffer as unknown as Parameters<typeof workbook.xlsx.load>[0];
+1503:   await workbook.xlsx.load(loadInput);
+1504:   const sheet = workbook.worksheets[0];
+1505:   if (!sheet) {
+1506:     return { success: 0, failed: 0, errors: [{ row: 0, message: '未找到工作表' }], data: [] };
+1507:   }
+1508:   const result: ImportResult = { success: 0, failed: 0, errors: [], data: [] };
+1509:   let headerRow = 0;
+1510:   for (let i = 1; i <= Math.min(5, sheet.rowCount); i++) {
+1511:     const cell = sheet.getCell(i, 2);
+1512:     if (cell.value === '姓名') {
+1513:       headerRow = i;
+1514:       break;
+1515:     }
+1516:   }
+1517:   if (headerRow === 0) {
+1518:     return { success: 0, failed: 0, errors: [{ row: 0, message: '未找到表头行（姓名列）' }], data: [] };
+1519:   }
+1520:   for (let rowNum = headerRow + 1; rowNum <= sheet.rowCount; rowNum++) {
+1521:     const row = sheet.getRow(rowNum);
+1522:     const name = row.getCell(2).value;
+1523:     if (!name || String(name).trim() === '' || String(name) === '示例') {
+1524:       continue;
+1525:     }
+1526:     try {
+1527:       const genderRaw = String(row.getCell(3).value || '').trim();
+1528:       const gender = GENDER_MAP[genderRaw] || genderRaw;
+1529:       const birthDate = parseDate(row.getCell(4).value);
+1530:       const applicationDate = parseDate(row.getCell(12).value);
+1531:       const activistDate = parseDate(row.getCell(13).value);
+1532:       const eduRaw = String(row.getCell(10).value || '').trim();
+1533:       const educationLevel = EDUCATION_MAP[eduRaw] || 'UNDERGRADUATE';
+1534:       const inputData: ActivistInput = {
+1535:         name: String(name).trim(),
+1536:         gender: gender as 'MALE' | 'FEMALE',
+1537:         birthDate: birthDate!,
+1538:         ethnicity: String(row.getCell(5).value || '').trim(),
+1539:         nativePlace: String(row.getCell(6).value || '').trim(),
+1540:         major: String(row.getCell(7).value || '').trim(),
+1541:         grade: parseNumber(row.getCell(8).value) || new Date().getFullYear(),
+1542:         classNo: String(row.getCell(9).value || '').trim(),
+1543:         educationLevel: educationLevel as 'UNDERGRADUATE' | 'MASTER' | 'DOCTOR',
+1544:         position: row.getCell(11).value ? String(row.getCell(11).value).trim() : null,
+1545:         applicationDate: applicationDate!,
+1546:         activistDate: activistDate!,
+1547:         trainingScore: parseNumber(row.getCell(14).value),
+1548:       };
+1549:       const parsed = activistBaseSchema.safeParse(inputData);
+1550:       if (!parsed.success) {
+1551:         result.failed++;
+1552:         result.errors.push({
+1553:           row: rowNum,
+1554:           message: parsed.error.errors.map(e => `${e.path.join('.')}: ${e.message}`).join('; '),
+1555:         });
+1556:         continue;
+1557:       }
+1558:       const validation = validateBusinessRules({
+1559:         birthDate: new Date(inputData.birthDate),
+1560:         applicationDate: new Date(inputData.applicationDate),
+1561:         activistDate: new Date(inputData.activistDate),
+1562:         grade: inputData.grade,
+1563:       });
+1564:       result.data.push({
+1565:         stage,
+1566:         ...inputData,
+1567:         position: inputData.position ?? null,
+1568:         trainingScore: inputData.trainingScore ?? null,
+1569:         birthDate: new Date(inputData.birthDate),
+1570:         applicationDate: new Date(inputData.applicationDate),
+1571:         activistDate: new Date(inputData.activistDate),
+1572:         ageAtApplication: validation.ageAtApplication,
+1573:         monthsToActivist: validation.monthsToActivist,
+1574:         validationStatus: validation.status,
+1575:         validationMessages: JSON.stringify(validation.messages),
+1576:       });
+1577:       result.success++;
+1578:     } catch (err) {
+1579:       result.failed++;
+1580:       result.errors.push({
+1581:         row: rowNum,
+1582:         message: err instanceof Error ? err.message : '解析错误',
+1583:       });
+1584:     }
+1585:   }
+1586:   return result;
+1587: }
+1588: // ===== 文件：packages/server/src/services/import.service.ts 结束 =====
+1589: // ===== 文件：packages/web/src/App.tsx 开始 =====
+1590: import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+1591: import { Layout } from 'antd';
+1592: import AppHeader from './components/AppHeader';
+1593: import AppSider from './components/AppSider';
+1594: import FormPage from './pages/FormPage';
+1595: import ListPage from './pages/ListPage';
+1596: import DashboardPage from './pages/DashboardPage';
+1597: import ApprovalPage from './pages/ApprovalPage';
+1598: import PlatformOverviewPage from './pages/PlatformOverviewPage';
+1599: const { Content } = Layout;
+1600: function App() {
+1601:   return (
+1602:     <BrowserRouter>
+1603:       <Layout style={{ minHeight: '100vh' }}>
+1604:         <AppHeader />
+1605:         <Layout>
+1606:           <AppSider />
+1607:           <Content style={{ padding: 24, background: '#f5f5f5' }}>
+1608:             <Routes>
+1609:               <Route path="/" element={<Navigate to="/overview" replace />} />
+1610:               <Route path="/overview" element={<PlatformOverviewPage />} />
+1611:               <Route path="/module/:stageKey/dashboard" element={<DashboardPage />} />
+1612:               <Route path="/module/:stageKey/list" element={<ListPage />} />
+1613:               <Route path="/module/:stageKey/approval" element={<ApprovalPage />} />
+1614:               <Route path="/module/:stageKey/form" element={<FormPage />} />
+1615:               <Route path="/module/:stageKey/form/:id" element={<FormPage />} />
+1616:               <Route path="*" element={<Navigate to="/overview" replace />} />
+1617:             </Routes>
+1618:           </Content>
+1619:         </Layout>
+1620:       </Layout>
+1621:     </BrowserRouter>
+1622:   );
+1623: }
+1624: export default App;
+1625: // ===== 文件：packages/web/src/App.tsx 结束 =====
+1626: // ===== 文件：packages/web/src/components/AppSider.tsx 开始 =====
+1627: import { Layout, Menu } from 'antd';
+1628: import { useNavigate, useLocation } from 'react-router-dom';
+1629: import { HomeOutlined, FormOutlined, UnorderedListOutlined, DashboardOutlined, ExperimentOutlined, AuditOutlined, TeamOutlined } from '@ant-design/icons';
+1630: import { useState } from 'react';
+1631: import type { PartyStage } from '@mh/shared';
+1632: import { getStageRoutePath, STAGE_META } from '../constants/stage';
+1633: import TestDataModal from './TestDataModal';
+1634: const { Sider } = Layout;
+1635: function getSelectedKey(pathname: string) {
+1636:   if (pathname.startsWith('/module/')) {
+1637:     const parts = pathname.split('/').filter(Boolean);
+1638:     if (parts.length >= 4 && parts[3] === 'form') {
+1639:       return `/module/${parts[1]}/form`;
+1640:     }
+1641:   }
+1642:   return pathname;
+1643: }
+1644: export default function AppSider() {
+1645:   const navigate = useNavigate();
+1646:   const location = useLocation();
+1647:   const [testModalOpen, setTestModalOpen] = useState(false);
+1648:   const [testModalStage, setTestModalStage] = useState<PartyStage>('ACTIVIST');
+1649:   const stageMenu = (stage: PartyStage, key: string) => {
+1650:     const routePath = getStageRoutePath(stage);
+1651:     return {
+1652:       key,
+1653:       icon: <TeamOutlined />,
+1654:       label: STAGE_META[stage].moduleName,
+1655:       children: [
+1656:         { key: `${routePath}/dashboard`, icon: <DashboardOutlined />, label: '数据看板' },
+1657:         { key: `${routePath}/list`, icon: <UnorderedListOutlined />, label: '数据列表' },
+1658:         { key: `${routePath}/approval`, icon: <AuditOutlined />, label: '审批管理' },
+1659:         { key: `${routePath}/form`, icon: <FormOutlined />, label: '新增记录' },
+1660:         { key: `test-data:${stage}`, icon: <ExperimentOutlined />, label: '测试数据' },
+1661:       ],
+1662:     };
+1663:   };
+1664:   const menuItems = [
+1665:     { key: '/overview', icon: <HomeOutlined />, label: '综合首页' },
+1666:     stageMenu('ACTIVIST', 'module-activist'),
+1667:     stageMenu('DEVELOPMENT_TARGET', 'module-development'),
+1668:     stageMenu('PROBATIONARY', 'module-probationary'),
+1669:   ];
+1670:   const handleMenuClick = (key: string) => {
+1671:     if (key.startsWith('test-data:')) {
+1672:       const stage = key.split(':')[1] as PartyStage;
+1673:       setTestModalStage(stage);
+1674:       setTestModalOpen(true);
+1675:     } else {
+1676:       navigate(key);
+1677:     }
+1678:   };
+1679:   const selectedKey = getSelectedKey(location.pathname);
+1680:   return (
+1681:     <>
+1682:       <Sider width={240} theme="light" className="gov-sider">
+1683:         <Menu
+1684:           mode="inline"
+1685:           selectedKeys={[selectedKey]}
+1686:           defaultOpenKeys={['module-activist', 'module-development', 'module-probationary']}
+1687:           style={{ height: '100%', borderRight: 0 }}
+1688:           items={menuItems}
+1689:           onClick={({ key }) => handleMenuClick(key)}
+1690:         />
+1691:       </Sider>
+1692:       <TestDataModal
+1693:         open={testModalOpen}
+1694:         stage={testModalStage}
+1695:         onClose={() => setTestModalOpen(false)}
+1696:         onSuccess={() => window.location.reload()}
+1697:       />
+1698:     </>
+1699:   );
+1700: }
+1701: // ===== 文件：packages/web/src/components/AppSider.tsx 结束 =====
+1702: // ===== 文件：packages/web/src/components/ImportModal.tsx 开始 =====
+1703: import { Modal, Upload, Button, message, Alert, List, Typography } from 'antd';
+1704: import { UploadOutlined, InboxOutlined } from '@ant-design/icons';
+1705: import { useState } from 'react';
+1706: import type { UploadFile } from 'antd/es/upload/interface';
+1707: import type { PartyStage } from '@mh/shared';
+1708: import { api } from '../services/api';
+1709: const { Dragger } = Upload;
+1710: const { Text } = Typography;
+1711: interface Props {
+1712:   open: boolean;
+1713:   stage: PartyStage;
+1714:   onClose: () => void;
+1715:   onSuccess: () => void;
+1716: }
+1717: interface ImportResult {
+1718:   total: number;
+1719:   success: number;
+1720:   failed: number;
+1721:   errors: { row: number; message: string }[];
+1722: }
+1723: export default function ImportModal({ open, stage, onClose, onSuccess }: Props) {
+1724:   const [fileList, setFileList] = useState<UploadFile[]>([]);
+1725:   const [loading, setLoading] = useState(false);
+1726:   const [result, setResult] = useState<ImportResult | null>(null);
+1727:   const handleUpload = async () => {
+1728:     if (fileList.length === 0) {
+1729:       message.warning('请先选择文件');
+1730:       return;
+1731:     }
+1732:     const file = fileList[0].originFileObj;
+1733:     if (!file) {
+1734:       message.error('文件无效');
+1735:       return;
+1736:     }
+1737:     setLoading(true);
+1738:     try {
+1739:       const res = await api.importFromExcel(file, stage);
+1740:       setResult(res.data);
+1741:       if (res.data.success > 0) {
+1742:         message.success(res.message);
+1743:         onSuccess();
+1744:       } else {
+1745:         message.warning('没有成功导入任何数据');
+1746:       }
+1747:     } catch (err) {
+1748:       message.error(err instanceof Error ? err.message : '导入失败');
+1749:     } finally {
+1750:       setLoading(false);
+1751:     }
+1752:   };
+1753:   const handleClose = () => {
+1754:     setFileList([]);
+1755:     setResult(null);
+1756:     onClose();
+1757:   };
+1758:   return (
+1759:     <Modal
+1760:       title="导入 Excel 数据"
+1761:       open={open}
+1762:       onCancel={handleClose}
+1763:       footer={null}
+1764:       width={600}
+1765:     >
+1766:       <div style={{ marginBottom: 16 }}>
+1767:         <Alert
+1768:           type="info"
+1769:           message="导入说明"
+1770:           description={
+1771:             <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
+1772:               <li>支持 .xlsx 格式的 Excel 文件</li>
+1773:               <li>文件格式需与导出的备案表格式一致</li>
+1774:               <li>第一行为表头（姓名列），数据从第二行开始</li>
+1775:               <li>导入前请确保数据完整且格式正确</li>
+1776:             </ul>
+1777:           }
+1778:         />
+1779:       </div>
+1780:       {!result ? (
+1781:         <>
+1782:           <Dragger
+1783:             fileList={fileList}
+1784:             beforeUpload={(file) => {
+1785:               const isExcel = file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
+1786:               if (!isExcel) {
+1787:                 message.error('只支持 Excel 文件格式');
+1788:                 return Upload.LIST_IGNORE;
+1789:               }
+1790:               setFileList([{ ...file, originFileObj: file } as UploadFile]);
+1791:               return false;
+1792:             }}
+1793:             onRemove={() => setFileList([])}
+1794:             maxCount={1}
+1795:           >
+1796:             <p className="ant-upload-drag-icon">
+1797:               <InboxOutlined />
+1798:             </p>
+1799:             <p className="ant-upload-text">点击或拖拽文件到此区域</p>
+1800:             <p className="ant-upload-hint">仅支持 .xlsx 格式</p>
+1801:           </Dragger>
+1802:           <div style={{ marginTop: 16, textAlign: 'right' }}>
+1803:             <Button onClick={handleClose} style={{ marginRight: 8 }}>
+1804:               取消
+1805:             </Button>
+1806:             <Button
+1807:               type="primary"
+1808:               icon={<UploadOutlined />}
+1809:               onClick={handleUpload}
+1810:               loading={loading}
+1811:               disabled={fileList.length === 0}
+1812:             >
+1813:               开始导入
+1814:             </Button>
+1815:           </div>
+1816:         </>
+1817:       ) : (
+1818:         <>
+1819:           <Alert
+1820:             type={result.failed > 0 ? 'warning' : 'success'}
+1821:             message="导入完成"
+1822:             description={`总计 ${result.total} 条，成功 ${result.success} 条，失败 ${result.failed} 条`}
+1823:             style={{ marginBottom: 16 }}
+1824:           />
+1825:           {result.errors.length > 0 && (
+1826:             <div style={{ maxHeight: 200, overflow: 'auto' }}>
+1827:               <Text type="secondary">错误详情（最多显示10条）：</Text>
+1828:               <List
+1829:                 size="small"
+1830:                 dataSource={result.errors}
+1831:                 renderItem={(item) => (
+1832:                   <List.Item>
+1833:                     <Text type="danger">第 {item.row} 行：{item.message}</Text>
+1834:                   </List.Item>
+1835:                 )}
+1836:               />
+1837:             </div>
+1838:           )}
+1839:           <div style={{ marginTop: 16, textAlign: 'right' }}>
+1840:             <Button type="primary" onClick={handleClose}>
+1841:               完成
+1842:             </Button>
+1843:           </div>
+1844:         </>
+1845:       )}
+1846:     </Modal>
+1847:   );
+1848: }
+1849: // ===== 文件：packages/web/src/components/ImportModal.tsx 结束 =====
+1850: // ===== 文件：packages/web/src/constants/stage.ts 开始 =====
+1851: import type { PartyStage } from '@mh/shared';
+1852: export type StageRouteKey = 'activist' | 'development-target' | 'probationary';
+1853: export const STAGE_ROUTE_TO_VALUE: Record<StageRouteKey, PartyStage> = {
+1854:   activist: 'ACTIVIST',
+1855:   'development-target': 'DEVELOPMENT_TARGET',
+1856:   probationary: 'PROBATIONARY',
+1857: };
+1858: export const STAGE_VALUE_TO_ROUTE: Record<PartyStage, StageRouteKey> = {
+1859:   ACTIVIST: 'activist',
+1860:   DEVELOPMENT_TARGET: 'development-target',
+1861:   PROBATIONARY: 'probationary',
+1862: };
+1863: export const STAGE_META: Record<PartyStage, { moduleName: string; shortName: string; stageLabel: string }> = {
+1864:   ACTIVIST: {
+1865:     moduleName: '积极分子管理',
+1866:     shortName: '积极分子',
+1867:     stageLabel: '入党积极分子',
+1868:   },
+1869:   DEVELOPMENT_TARGET: {
+1870:     moduleName: '发展对象管理',
+1871:     shortName: '发展对象',
+1872:     stageLabel: '发展对象',
+1873:   },
+1874:   PROBATIONARY: {
+1875:     moduleName: '预备党员管理',
+1876:     shortName: '预备党员',
+1877:     stageLabel: '预备党员',
+1878:   },
+1879: };
+1880: export function getStageFromRoute(stageKey?: string): PartyStage {
+1881:   if (stageKey === 'development-target') {
+1882:     return 'DEVELOPMENT_TARGET';
+1883:   }
+1884:   if (stageKey === 'probationary') {
+1885:     return 'PROBATIONARY';
+1886:   }
+1887:   return 'ACTIVIST';
+1888: }
+1889: export function getStageRoutePath(stage: PartyStage): string {
+1890:   return `/module/${STAGE_VALUE_TO_ROUTE[stage]}`;
+1891: }
+1892: // ===== 文件：packages/web/src/constants/stage.ts 结束 =====
+1893: // ===== 文件：packages/web/src/main.tsx 开始 =====
+1894: import React from 'react';
+1895: import ReactDOM from 'react-dom/client';
+1896: import { ConfigProvider } from 'antd';
+1897: import zhCN from 'antd/locale/zh_CN';
+1898: import App from './App';
+1899: import './styles/global.css';
+1900: ReactDOM.createRoot(document.getElementById('root')!).render(
+1901:   <React.StrictMode>
+1902:     <ConfigProvider
+1903:       locale={zhCN}
+1904:       theme={{
+1905:         token: {
+1906:           colorPrimary: '#C8102E', // Deep Government Red
+1907:           borderRadius: 4, // More square, formal look
+1908:           colorLink: '#C8102E',
+1909:           colorLinkHover: '#8A0B20',
+1910:           fontFamily: `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Microsoft YaHei', sans-serif`,
+1911:           boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
+1912:         },
+1913:         components: {
+1914:           Menu: {
+1915:             itemSelectedBg: 'rgba(200, 16, 46, 0.08)',
+1916:             itemSelectedColor: '#C8102E',
+1917:             itemHoverBg: 'rgba(0, 0, 0, 0.02)',
+1918:           },
+1919:           Card: {
+1920:             headerFontSize: 16,
+1921:             fontWeightStrong: 600,
+1922:           }
+1923:         },
+1924:       }}
+1925:     >
+1926:       <App />
+1927:     </ConfigProvider>
+1928:   </React.StrictMode>
+1929: );
+1930: // ===== 文件：packages/web/src/main.tsx 结束 =====
+1931: // ===== 文件：packages/web/src/pages/ApprovalPage.tsx 开始 =====
+1932: import { useState, useEffect } from 'react';
+1933: import { Table, Button, Space, Tag, Modal, Input, Radio, message, Card, Statistic, Row, Col } from 'antd';
+1934: import { CheckOutlined, CloseOutlined, RollbackOutlined, EyeOutlined } from '@ant-design/icons';
+1935: import type { Activist } from '@mh/shared';
+1936: import { useParams } from 'react-router-dom';
+1937: import { api } from '../services/api';
+1938: import type { ColumnsType } from 'antd/es/table';
+1939: import { getStageFromRoute, STAGE_META } from '../constants/stage';
+1940: const { TextArea } = Input;
+1941: interface ApprovalStats {
+1942:   pending: number;
+1943:   approved: number;
+1944:   rejected: number;
+1945:   returned: number;
+1946:   total: number;
+1947: }
+1948: interface ApprovalRecord {
+1949:   id: number;
+1950:   action: string;
+1951:   comment: string | null;
+1952:   approver: string;
+1953:   createdAt: string;
+1954: }
+1955: export default function ApprovalPage() {
+1956:   const { stageKey } = useParams();
+1957:   const stage = getStageFromRoute(stageKey);
+1958:   const stageMeta = STAGE_META[stage];
+1959:   const [data, setData] = useState<Activist[]>([]);
+1960:   const [loading, setLoading] = useState(false);
+1961:   const [stats, setStats] = useState<ApprovalStats | null>(null);
+1962:   const [pagination, setPagination] = useState({ page: 1, pageSize: 20, total: 0 });
+1963:   const [statusFilter, setStatusFilter] = useState<string>('PENDING');
+1964:   const [approvalModal, setApprovalModal] = useState<{ open: boolean; activist: Activist | null }>({ open: false, activist: null });
+1965:   const [recordsModal, setRecordsModal] = useState<{ open: boolean; records: ApprovalRecord[] }>({ open: false, records: [] });
+1966:   const [approvalForm, setApprovalForm] = useState({ action: 'APPROVE', comment: '', approver: '' });
+1967:   const fetchData = async () => {
+1968:     setLoading(true);
+1969:     try {
+1970:       const [listRes, statsRes] = await Promise.all([
+1971:         api.getApprovalList(stage, { status: statusFilter, page: pagination.page, pageSize: pagination.pageSize }),
+1972:         api.getApprovalStats(stage),
+1973:       ]);
+1974:       setData(listRes.data.list);
+1975:       setPagination(prev => ({ ...prev, total: listRes.data.total }));
+1976:       setStats(statsRes.data);
+1977:     } catch {
+1978:       message.error('获取数据失败');
+1979:     } finally {
+1980:       setLoading(false);
+1981:     }
+1982:   };
+1983:   useEffect(() => {
+1984:     fetchData();
+1985:   }, [pagination.page, pagination.pageSize, statusFilter, stage]);
+1986:   const handleApprove = async () => {
+1987:     if (!approvalModal.activist || !approvalForm.approver) {
+1988:       message.warning('请填写审批人');
+1989:       return;
+1990:     }
+1991:     try {
+1992:       await api.approve(approvalModal.activist.id, approvalForm, stage);
+1993:       message.success(approvalForm.action === 'APPROVE' ? '审批通过' : approvalForm.action === 'REJECT' ? '已驳回' : '已退回');
+1994:       setApprovalModal({ open: false, activist: null });
+1995:       setApprovalForm({ action: 'APPROVE', comment: '', approver: '' });
+1996:       fetchData();
+1997:     } catch {
+1998:       message.error('操作失败');
+1999:     }
+2000:   };
+2001:   const handleViewRecords = async (id: number) => {
+2002:     try {
+2003:       const res = await api.getApprovalRecords(id, stage);
+2004:       setRecordsModal({ open: true, records: res.data });
+2005:     } catch {
+2006:       message.error('获取记录失败');
+2007:     }
+2008:   };
+2009:   const statusConfig: Record<string, { color: string; text: string }> = {
+2010:     DRAFT: { color: 'default', text: '草稿' },
+2011:     PENDING: { color: 'processing', text: '待审批' },
+2012:     APPROVED: { color: 'success', text: '已通过' },
+2013:     REJECTED: { color: 'error', text: '已驳回' },
+2014:     RETURNED: { color: 'warning', text: '已退回' },
+2015:   };
+2016:   const actionConfig: Record<string, string> = {
+2017:     SUBMIT: '提交',
+2018:     APPROVE: '通过',
+2019:     REJECT: '驳回',
+2020:     RETURN: '退回',
+2021:   };
+2022:   const columns: ColumnsType<Activist> = [
+2023:     { title: '姓名', dataIndex: 'name', width: 80 },
+2024:     { title: '性别', dataIndex: 'gender', width: 60, render: (v: string) => v === 'MALE' ? '男' : '女' },
+2025:     { title: '专业', dataIndex: 'major', width: 120 },
+2026:     { title: '年级', dataIndex: 'grade', width: 60 },
+2027:     { title: '班级', dataIndex: 'classNo', width: 60 },
+2028:     {
+2029:       title: '审批状态',
+2030:       dataIndex: 'approvalStatus',
+2031:       width: 100,
+2032:       render: (v: string) => {
+2033:         const cfg = statusConfig[v] || { color: 'default', text: v };
+2034:         return <Tag color={cfg.color}>{cfg.text}</Tag>;
+2035:       },
+2036:     },
+2037:     { title: '提交时间', dataIndex: 'createdAt', width: 160, render: (v: string) => new Date(v).toLocaleString('zh-CN') },
+2038:     {
+2039:       title: '操作',
+2040:       width: 180,
+2041:       render: (_: unknown, record: Activist) => (
+2042:         <Space size="small">
+2043:           <Button size="small" icon={<EyeOutlined />} onClick={() => handleViewRecords(record.id)}>记录</Button>
+2044:           {record.approvalStatus === 'PENDING' && (
+2045:             <Button type="primary" size="small" onClick={() => setApprovalModal({ open: true, activist: record })}>
+2046:               审批
+2047:             </Button>
+2048:           )}
+2049:         </Space>
+2050:       ),
+2051:     },
+2052:   ];
+2053:   return (
+2054:     <div className="page-container">
+2055:       <div className="page-title">{stageMeta.shortName}审批管理</div>
+2056:       {stats && (
+2057:         <Row gutter={16} style={{ marginBottom: 24 }}>
+2058:           <Col span={6}>
+2059:             <Card size="small" onClick={() => setStatusFilter('PENDING')} style={{ cursor: 'pointer' }}>
+2060:               <Statistic title="待审批" value={stats.pending} valueStyle={{ color: '#1890ff' }} />
+2061:             </Card>
+2062:           </Col>
+2063:           <Col span={6}>
+2064:             <Card size="small" onClick={() => setStatusFilter('APPROVED')} style={{ cursor: 'pointer' }}>
+2065:               <Statistic title="已通过" value={stats.approved} valueStyle={{ color: '#52c41a' }} />
+2066:             </Card>
+2067:           </Col>
+2068:           <Col span={6}>
+2069:             <Card size="small" onClick={() => setStatusFilter('REJECTED')} style={{ cursor: 'pointer' }}>
+2070:               <Statistic title="已驳回" value={stats.rejected} valueStyle={{ color: '#ff4d4f' }} />
+2071:             </Card>
+2072:           </Col>
+2073:           <Col span={6}>
+2074:             <Card size="small" onClick={() => setStatusFilter('RETURNED')} style={{ cursor: 'pointer' }}>
+2075:               <Statistic title="已退回" value={stats.returned} valueStyle={{ color: '#faad14' }} />
+2076:             </Card>
+2077:           </Col>
+2078:         </Row>
+2079:       )}
+2080:       <Table
+2081:         rowKey="id"
+2082:         columns={columns}
+2083:         dataSource={data}
+2084:         loading={loading}
+2085:         pagination={{
+2086:           current: pagination.page,
+2087:           pageSize: pagination.pageSize,
+2088:           total: pagination.total,
+2089:           showTotal: (total) => `共 ${total} 条`,
+2090:           onChange: (page, pageSize) => setPagination(prev => ({ ...prev, page, pageSize })),
+2091:         }}
+2092:       />
+2093:       <Modal
+2094:         title="审批操作"
+2095:         open={approvalModal.open}
+2096:         onCancel={() => setApprovalModal({ open: false, activist: null })}
+2097:         onOk={handleApprove}
+2098:         okText="确认"
+2099:         cancelText="取消"
+2100:       >
+2101:         {approvalModal.activist && (
+2102:           <div style={{ marginBottom: 16 }}>
+2103:             <p><strong>姓名：</strong>{approvalModal.activist.name}</p>
+2104:             <p><strong>专业：</strong>{approvalModal.activist.major}</p>
+2105:           </div>
+2106:         )}
+2107:         <div style={{ marginBottom: 16 }}>
+2108:           <div style={{ marginBottom: 8 }}>审批动作：</div>
+2109:           <Radio.Group value={approvalForm.action} onChange={(e) => setApprovalForm(prev => ({ ...prev, action: e.target.value }))}>
+2110:             <Radio.Button value="APPROVE"><CheckOutlined /> 通过</Radio.Button>
+2111:             <Radio.Button value="REJECT"><CloseOutlined /> 驳回</Radio.Button>
+2112:             <Radio.Button value="RETURN"><RollbackOutlined /> 退回</Radio.Button>
+2113:           </Radio.Group>
+2114:         </div>
+2115:         <div style={{ marginBottom: 16 }}>
+2116:           <div style={{ marginBottom: 8 }}>审批人：</div>
+2117:           <Input
+2118:             placeholder="请输入审批人姓名"
+2119:             value={approvalForm.approver}
+2120:             onChange={(e) => setApprovalForm(prev => ({ ...prev, approver: e.target.value }))}
+2121:           />
+2122:         </div>
+2123:         <div>
+2124:           <div style={{ marginBottom: 8 }}>审批意见：</div>
+2125:           <TextArea
+2126:             rows={3}
+2127:             placeholder="请输入审批意见（可选）"
+2128:             value={approvalForm.comment}
+2129:             onChange={(e) => setApprovalForm(prev => ({ ...prev, comment: e.target.value }))}
+2130:           />
+2131:         </div>
+2132:       </Modal>
+2133:       <Modal
+2134:         title="审批记录"
+2135:         open={recordsModal.open}
+2136:         onCancel={() => setRecordsModal({ open: false, records: [] })}
+2137:         footer={null}
+2138:         width={600}
+2139:       >
+2140:         {recordsModal.records.length === 0 ? (
+2141:           <p>暂无审批记录</p>
+2142:         ) : (
+2143:           <div>
+2144:             {recordsModal.records.map((r) => (
+2145:               <Card key={r.id} size="small" style={{ marginBottom: 8 }}>
+2146:                 <p><strong>操作：</strong><Tag>{actionConfig[r.action] || r.action}</Tag></p>
+2147:                 <p><strong>审批人：</strong>{r.approver}</p>
+2148:                 {r.comment && <p><strong>意见：</strong>{r.comment}</p>}
+2149:                 <p><strong>时间：</strong>{new Date(r.createdAt).toLocaleString('zh-CN')}</p>
+2150:               </Card>
+2151:             ))}
+2152:           </div>
+2153:         )}
+2154:       </Modal>
+2155:     </div>
+2156:   );
+2157: }
+2158: // ===== 文件：packages/web/src/pages/ApprovalPage.tsx 结束 =====
+2159: // ===== 文件：packages/web/src/pages/DashboardPage.tsx 开始 =====
+2160: import { useState, useEffect } from 'react';
+2161: import { message, Spin, Card, Row, Col, Statistic } from 'antd';
+2162: import { UserOutlined, RiseOutlined, CheckCircleOutlined, ClockCircleOutlined, SendOutlined, WarningOutlined } from '@ant-design/icons';
+2163: import ReactECharts from 'echarts-for-react';
+2164: import type { StatisticsOverview, GroupStatItem } from '@mh/shared';
+2165: import { useParams } from 'react-router-dom';
+2166: import { api } from '../services/api';
+2167: import { getStageFromRoute, STAGE_META } from '../constants/stage';
+2168: export default function DashboardPage() {
+2169:   const { stageKey } = useParams();
+2170:   const stage = getStageFromRoute(stageKey);
+2171:   const stageMeta = STAGE_META[stage];
+2172:   const [loading, setLoading] = useState(true);
+2173:   const [overview, setOverview] = useState<StatisticsOverview | null>(null);
+2174:   const [educationData, setEducationData] = useState<GroupStatItem[]>([]);
+2175:   const [gradeData, setGradeData] = useState<GroupStatItem[]>([]);
+2176:   const [genderData, setGenderData] = useState<GroupStatItem[]>([]);
+2177:   const [monthlyData, setMonthlyData] = useState<GroupStatItem[]>([]);
+2178:   useEffect(() => {
+2179:     fetchData();
+2180:   }, [stage]);
+2181:   const fetchData = async () => {
+2182:     setLoading(true);
+2183:     try {
+2184:       const [overviewRes, eduRes, gradeRes, genderRes, monthlyRes] = await Promise.all([
+2185:         api.getOverview(stage),
+2186:         api.getByEducation(stage),
+2187:         api.getByGrade(stage),
+2188:         api.getByGender(stage),
+2189:         api.getMonthlyTrend(stage),
+2190:       ]);
+2191:       setOverview(overviewRes.data);
+2192:       setEducationData(eduRes.data);
+2193:       setGradeData(gradeRes.data);
+2194:       setGenderData(genderRes.data);
+2195:       setMonthlyData(monthlyRes.data);
+2196:     } catch {
+2197:       message.error('加载统计数据失败');
+2198:     } finally {
+2199:       setLoading(false);
+2200:     }
+2201:   };
+2202:   // Deep government theme colors for Echarts
+2203:   const chartColors = ['#C8102E', '#8A0B20', '#D4AF37', '#0A3D73', '#E23D28', '#A31122', '#F1B434', '#333333'];
+2204:   const pieOption = (data: GroupStatItem[], title: string) => ({
+2205:     title: { text: title, left: 'center', textStyle: { color: '#333333', fontSize: 16, fontWeight: 'bold' }, padding: [0, 0, 20, 0] },
+2206:     tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)', backgroundColor: 'rgba(255,255,255,0.95)', borderColor: '#E2E8F0', textStyle: { color: '#333' } },
+2207:     legend: { orient: 'horizontal', bottom: 0, itemWidth: 12, itemHeight: 12 },
+2208:     color: chartColors,
+2209:     series: [{
+2210:       type: 'pie',
+2211:       radius: ['45%', '65%'],
+2212:       center: ['50%', '48%'],
+2213:       itemStyle: {
+2214:         borderRadius: 4,
+2215:         borderColor: '#fff',
+2216:         borderWidth: 2
+2217:       },
+2218:       data: data.map(d => ({ name: d.name, value: d.value })),
+2219:       emphasis: { itemStyle: { shadowBlur: 10, shadowOffsetX: 0, shadowColor: 'rgba(0, 0, 0, 0.15)' } },
+2220:       label: { formatter: '{b}\n{c}人', color: '#666' },
+2221:     }],
+2222:   });
+2223:   const barOption = (data: GroupStatItem[], title: string) => ({
+2224:     title: { text: title, left: 'center', textStyle: { color: '#333333', fontSize: 16, fontWeight: 'bold' } },
+2225:     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: 'rgba(255,255,255,0.95)', borderColor: '#E2E8F0' },
+2226:     grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+2227:     xAxis: { type: 'category', data: data.map(d => d.name), axisLine: { lineStyle: { color: '#E2E8F0' } }, axisLabel: { color: '#666' } },
+2228:     yAxis: { type: 'value', axisLine: { show: false }, splitLine: { lineStyle: { type: 'dashed', color: '#E2E8F0' } }, axisLabel: { color: '#666' } },
+2229:     series: [{
+2230:       type: 'bar',
+2231:       barWidth: '35%',
+2232:       data: data.map(d => d.value),
+2233:       itemStyle: {
+2234:         color: '#C8102E',
+2235:         borderRadius: [2, 2, 0, 0]
+2236:       },
+2237:       emphasis: {
+2238:         itemStyle: {
+2239:           color: '#8A0B20'
+2240:         }
+2241:       }
+2242:     }],
+2243:   });
+2244:   const lineOption = (data: GroupStatItem[], title: string) => ({
+2245:     title: { text: title, left: 'center', textStyle: { color: '#333333', fontSize: 16, fontWeight: 'bold' } },
+2246:     tooltip: { trigger: 'axis', backgroundColor: 'rgba(255,255,255,0.95)', borderColor: '#E2E8F0' },
+2247:     grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+2248:     xAxis: { type: 'category', boundaryGap: false, data: data.map(d => d.name), axisLine: { lineStyle: { color: '#E2E8F0' } }, axisLabel: { color: '#666' } },
+2249:     yAxis: { type: 'value', axisLine: { show: false }, splitLine: { lineStyle: { type: 'dashed', color: '#E2E8F0' } }, axisLabel: { color: '#666' } },
+2250:     series: [{
+2251:       type: 'line',
+2252:       data: data.map(d => d.value),
+2253:       smooth: true,
+2254:       symbolSize: 8,
+2255:       areaStyle: {
+2256:         color: {
+2257:           type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+2258:           colorStops: [{ offset: 0, color: 'rgba(200, 16, 46, 0.3)' }, { offset: 1, color: 'rgba(200, 16, 46, 0.02)' }]
+2259:         }
+2260:       },
+2261:       itemStyle: { color: '#C8102E' },
+2262:       lineStyle: { width: 3 }
+2263:     }],
+2264:   });
+2265:   if (loading) {
+2266:     return (
+2267:       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
+2268:         <Spin size="large" />
+2269:       </div>
+2270:     );
+2271:   }
+2272:   return (
+2273:     <div className="dashboard-container">
+2274:       <div className="dashboard-header">
+2275:         <h2 className="dashboard-title">{stageMeta.moduleName}数据综合研判中心</h2>
+2276:         <div className="dashboard-subtitle">多维数据实时分析，辅助{stageMeta.shortName}管理决策</div>
+2277:       </div>
+2278:       <Row gutter={[24, 24]} className="stat-cards-container">
+2279:         <Col xs={24} sm={12} md={6}>
+2280:           <Card bordered={false} className="gov-stat-card accent-1">
+2281:             <Statistic title="总备案人数" value={overview?.total || 0} prefix={<UserOutlined style={{ color: '#C8102E' }} />} />
+2282:           </Card>
+2283:         </Col>
+2284:         <Col xs={24} sm={12} md={6}>
+2285:           <Card bordered={false} className="gov-stat-card accent-2">
+2286:             <Statistic title="本月新增" value={overview?.thisMonth || 0} prefix={<RiseOutlined style={{ color: '#D4AF37' }} />} />
+2287:           </Card>
+2288:         </Col>
+2289:         <Col xs={24} sm={12} md={6}>
+2290:           <Card bordered={false} className="gov-stat-card accent-3">
+2291:             <Statistic title="已提交" value={overview?.submitted || 0} prefix={<SendOutlined style={{ color: '#8A0B20' }} />} />
+2292:           </Card>
+2293:         </Col>
+2294:         <Col xs={24} sm={12} md={6}>
+2295:           <Card bordered={false} className="gov-stat-card accent-4">
+2296:             <Statistic title="已通过" value={overview?.approved || 0} prefix={<CheckCircleOutlined style={{ color: '#E23D28' }} />} />
+2297:           </Card>
+2298:         </Col>
+2299:         <Col xs={24} sm={12} md={6}>
+2300:           <Card bordered={false} className="gov-stat-card accent-2">
+2301:             <Statistic title="审批中" value={overview?.pending || 0} prefix={<ClockCircleOutlined style={{ color: '#D4AF37' }} />} />
+2302:           </Card>
+2303:         </Col>
+2304:         <Col xs={24} sm={12} md={6}>
+2305:           <Card bordered={false} className="gov-stat-card accent-3">
+2306:             <Statistic title="异常数据" value={overview?.abnormal || 0} prefix={<WarningOutlined style={{ color: '#8A0B20' }} />} />
+2307:           </Card>
+2308:         </Col>
+2309:       </Row>
+2310:       <Row gutter={[24, 24]} style={{ marginTop: '24px' }}>
+2311:         <Col xs={24} lg={12}>
+2312:           <Card bordered={false} className="chart-card-wrapper" hoverable>
+2313:             <ReactECharts option={pieOption(educationData, '学历结构分析')} style={{ height: 350 }} />
+2314:           </Card>
+2315:         </Col>
+2316:         <Col xs={24} lg={12}>
+2317:           <Card bordered={false} className="chart-card-wrapper" hoverable>
+2318:             <ReactECharts option={barOption(gradeData, '年级分布情况')} style={{ height: 350 }} />
+2319:           </Card>
+2320:         </Col>
+2321:       </Row>
+2322:       <Row gutter={[24, 24]} style={{ marginTop: '24px' }}>
+2323:         <Col xs={24} lg={12}>
+2324:           <Card bordered={false} className="chart-card-wrapper" hoverable>
+2325:             <ReactECharts option={pieOption(genderData, '性别比例分布')} style={{ height: 350 }} />
+2326:           </Card>
+2327:         </Col>
+2328:         <Col xs={24} lg={12}>
+2329:           <Card bordered={false} className="chart-card-wrapper" hoverable>
+2330:             <ReactECharts option={lineOption(monthlyData, '月度发展趋势')} style={{ height: 350 }} />
+2331:           </Card>
+2332:         </Col>
+2333:       </Row>
+2334:     </div>
+2335:   );
+2336: }
+2337: // ===== 文件：packages/web/src/pages/DashboardPage.tsx 结束 =====
+2338: // ===== 文件：packages/web/src/pages/FormPage.tsx 开始 =====
+2339: import { useState, useEffect } from 'react';
+2340: import { Form, Input, Select, DatePicker, InputNumber, Button, Card, message, Space, Alert } from 'antd';
+2341: import { useNavigate, useParams } from 'react-router-dom';
+2342: import dayjs from 'dayjs';
+2343: import type { ActivistInput } from '@mh/shared';
+2344: import { ETHNICITIES, EDUCATION_LEVELS, GENDERS, MAJORS, POSITIONS } from '@mh/shared';
+2345: import { api } from '../services/api';
+2346: import { getStageFromRoute, getStageRoutePath, STAGE_META } from '../constants/stage';
+2347: export default function FormPage() {
+2348:   const navigate = useNavigate();
+2349:   const { id, stageKey } = useParams();
+2350:   const stage = getStageFromRoute(stageKey);
+2351:   const stageMeta = STAGE_META[stage];
+2352:   const routePath = getStageRoutePath(stage);
+2353:   const [form] = Form.useForm();
+2354:   const [loading, setLoading] = useState(false);
+2355:   const [validationMessages, setValidationMessages] = useState<string[]>([]);
+2356:   useEffect(() => {
+2357:     if (id) {
+2358:       loadData(Number(id));
+2359:     }
+2360:   }, [id, stage]);
+2361:   const loadData = async (actId: number) => {
+2362:     try {
+2363:       const res = await api.getActivist(actId, stage);
+2364:       const data = res.data;
+2365:       form.setFieldsValue({
+2366:         ...data,
+2367:         birthDate: data.birthDate ? dayjs(data.birthDate) : null,
+2368:         applicationDate: data.applicationDate ? dayjs(data.applicationDate) : null,
+2369:         activistDate: data.activistDate ? dayjs(data.activistDate) : null,
+2370:       });
+2371:     } catch {
+2372:       message.error('加载数据失败');
+2373:     }
+2374:   };
+2375:   const handleValidate = async () => {
+2376:     try {
+2377:       const values = await form.validateFields();
+2378:       const data: ActivistInput = {
+2379:         ...values,
+2380:         birthDate: values.birthDate?.toDate(),
+2381:         applicationDate: values.applicationDate?.toDate(),
+2382:         activistDate: values.activistDate?.toDate(),
+2383:       };
+2384:       const res = await api.validateActivist(data);
+2385:       setValidationMessages(res.data.messages);
+2386:       if (res.data.status === 'PASSED') {
+2387:         message.success('校验通过');
+2388:       } else if (res.data.status === 'WARNING') {
+2389:         message.warning('校验有警告');
+2390:       } else {
+2391:         message.error('校验失败');
+2392:       }
+2393:     } catch {
+2394:       message.error('请先完整填写表单');
+2395:     }
+2396:   };
+2397:   const buildPayload = (values: Record<string, unknown>): ActivistInput => ({
+2398:     name: values.name as string,
+2399:     gender: values.gender as 'MALE' | 'FEMALE',
+2400:     birthDate: (values.birthDate as dayjs.Dayjs)?.toDate(),
+2401:     ethnicity: values.ethnicity as string,
+2402:     nativePlace: values.nativePlace as string,
+2403:     major: values.major as string,
+2404:     grade: values.grade as number,
+2405:     classNo: values.classNo as string,
+2406:     educationLevel: values.educationLevel as 'UNDERGRADUATE' | 'MASTER' | 'DOCTOR',
+2407:     position: values.position as string | undefined,
+2408:     applicationDate: (values.applicationDate as dayjs.Dayjs)?.toDate(),
+2409:     activistDate: (values.activistDate as dayjs.Dayjs)?.toDate(),
+2410:     trainingScore: values.trainingScore as number | undefined,
+2411:   });
+2412:   const handleSubmit = async (submissionMode: 'DRAFT' | 'SUBMIT') => {
+2413:     setLoading(true);
+2414:     try {
+2415:       const values = await form.validateFields();
+2416:       const data = buildPayload(values);
+2417:       if (id) {
+2418:         await api.updateActivist(Number(id), data, stage, submissionMode);
+2419:         message.success(submissionMode === 'SUBMIT' ? '更新并提交成功' : '草稿更新成功');
+2420:       } else {
+2421:         await api.createActivist(data, stage, submissionMode);
+2422:         message.success(submissionMode === 'SUBMIT' ? '提交成功' : '草稿保存成功');
+2423:       }
+2424:       navigate(`${routePath}/list`);
+2425:     } catch (err) {
+2426:       message.error(err instanceof Error ? err.message : '保存失败');
+2427:     } finally {
+2428:       setLoading(false);
+2429:     }
+2430:   };
+2431:   return (
+2432:     <div className="page-container">
+2433:       <div className="page-title">{id ? `编辑${stageMeta.shortName}` : `新增${stageMeta.shortName}`}</div>
+2434:       {validationMessages.length > 0 && (
+2435:         <Alert
+2436:           type="info"
+2437:           message="校验结果"
+2438:           description={
+2439:             <ul style={{ margin: 0, paddingLeft: 20 }}>
+2440:               {validationMessages.map((msg, i) => <li key={i}>{msg}</li>)}
+2441:             </ul>
+2442:           }
+2443:           style={{ marginBottom: 16 }}
+2444:           closable
+2445:           onClose={() => setValidationMessages([])}
+2446:         />
+2447:       )}
+2448:       <Card>
+2449:         <Form
+2450:           form={form}
+2451:           layout="vertical"
+2452:           style={{ maxWidth: 800 }}
+2453:         >
+2454:           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 24px' }}>
+2455:             <Form.Item name="name" label="姓名" rules={[{ required: true, message: '请输入姓名' }]}>
+2456:               <Input placeholder="请输入姓名" />
+2457:             </Form.Item>
+2458:             <Form.Item name="gender" label="性别" rules={[{ required: true, message: '请选择性别' }]}>
+2459:               <Select placeholder="请选择性别" options={GENDERS.map(g => ({ label: g.label, value: g.value }))} />
+2460:             </Form.Item>
+2461:             <Form.Item name="birthDate" label="出生年月日" rules={[{ required: true, message: '请选择出生日期' }]}>
+2462:               <DatePicker style={{ width: '100%' }} placeholder="请选择日期" />
+2463:             </Form.Item>
+2464:             <Form.Item name="ethnicity" label="民族" rules={[{ required: true, message: '请选择民族' }]}>
+2465:               <Select placeholder="请选择民族" showSearch options={ETHNICITIES.map(e => ({ label: e, value: e }))} />
+2466:             </Form.Item>
+2467:             <Form.Item name="nativePlace" label="籍贯" rules={[{ required: true, message: '请输入籍贯' }]}>
+2468:               <Input placeholder="如：山东济南" />
+2469:             </Form.Item>
+2470:             <Form.Item name="major" label="专业" rules={[{ required: true, message: '请选择或输入专业' }]}>
+2471:               <Select placeholder="请选择专业" showSearch allowClear options={MAJORS.map(m => ({ label: m, value: m }))} />
+2472:             </Form.Item>
+2473:             <Form.Item name="grade" label="年级" rules={[{ required: true, message: '请输入年级' }]}>
+2474:               <InputNumber style={{ width: '100%' }} placeholder="入学年份，如2022" min={2000} max={new Date().getFullYear()} />
+2475:             </Form.Item>
+2476:             <Form.Item name="classNo" label="班级" rules={[{ required: true, message: '请输入班级' }]}>
+2477:               <Input placeholder="如：1" />
+2478:             </Form.Item>
+2479:             <Form.Item name="educationLevel" label="学历层次" rules={[{ required: true, message: '请选择学历层次' }]}>
+2480:               <Select placeholder="请选择" options={EDUCATION_LEVELS.map(e => ({ label: e.label, value: e.value }))} />
+2481:             </Form.Item>
+2482:             <Form.Item name="position" label="职务">
+2483:               <Select placeholder="请选择（可选）" allowClear options={POSITIONS.map(p => ({ label: p, value: p }))} />
+2484:             </Form.Item>
+2485:             <Form.Item name="applicationDate" label="入党申请书时间" rules={[{ required: true, message: '请选择日期' }]}>
+2486:               <DatePicker style={{ width: '100%' }} placeholder="请选择日期" />
+2487:             </Form.Item>
+2488:             <Form.Item name="activistDate" label={`${stageMeta.stageLabel}时间`} rules={[{ required: true, message: '请选择日期' }]}>
+2489:               <DatePicker style={{ width: '100%' }} placeholder="请选择日期" />
+2490:             </Form.Item>
+2491:             <Form.Item name="trainingScore" label="党校培训成绩">
+2492:               <InputNumber style={{ width: '100%' }} placeholder="0-100（可选）" min={0} max={100} />
+2493:             </Form.Item>
+2494:           </div>
+2495:           <Form.Item style={{ marginTop: 24 }}>
+2496:             <Space>
+2497:               <Button loading={loading} onClick={() => handleSubmit('DRAFT')}>
+2498:                 保存草稿
+2499:               </Button>
+2500:               <Button type="primary" loading={loading} onClick={() => handleSubmit('SUBMIT')}>
+2501:                 提交
+2502:               </Button>
+2503:               <Button onClick={handleValidate}>仅校验</Button>
+2504:               <Button onClick={() => navigate(`${routePath}/list`)}>返回列表</Button>
+2505:             </Space>
+2506:           </Form.Item>
+2507:         </Form>
+2508:       </Card>
+2509:     </div>
+2510:   );
+2511: }
+2512: // ===== 文件：packages/web/src/pages/FormPage.tsx 结束 =====
+2513: // ===== 文件：packages/web/src/pages/ListPage.tsx 开始 =====
+2514: import { useState, useEffect } from 'react';
+2515: import { Table, Button, Space, Input, Select, Popconfirm, message, Tag } from 'antd';
+2516: import { PlusOutlined, EditOutlined, DeleteOutlined, DownloadOutlined, UploadOutlined, SearchOutlined, SendOutlined } from '@ant-design/icons';
+2517: import { useNavigate, useParams } from 'react-router-dom';
+2518: import type { Activist } from '@mh/shared';
+2519: import { EDUCATION_LEVELS, GENDERS } from '@mh/shared';
+2520: import { api } from '../services/api';
+2521: import type { ColumnsType } from 'antd/es/table';
+2522: import ImportModal from '../components/ImportModal';
+2523: import { getStageFromRoute, getStageRoutePath, STAGE_META } from '../constants/stage';
+2524: export default function ListPage() {
+2525:   const { stageKey } = useParams();
+2526:   const stage = getStageFromRoute(stageKey);
+2527:   const stageMeta = STAGE_META[stage];
+2528:   const routePath = getStageRoutePath(stage);
+2529:   const navigate = useNavigate();
+2530:   const [data, setData] = useState<Activist[]>([]);
+2531:   const [loading, setLoading] = useState(false);
+2532:   const [pagination, setPagination] = useState({ page: 1, pageSize: 20, total: 0 });
+2533:   const [filters, setFilters] = useState<Record<string, string | undefined>>({});
+2534:   const [importModalOpen, setImportModalOpen] = useState(false);
+2535:   const [selectedRowKeys, setSelectedRowKeys] = useState<number[]>([]);
+2536:   const fetchData = async () => {
+2537:     setLoading(true);
+2538:     try {
+2539:       const res = await api.getActivists({ stage, ...filters, page: pagination.page, pageSize: pagination.pageSize });
+2540:       setData(res.data.list);
+2541:       setPagination(prev => ({ ...prev, total: res.data.total }));
+2542:     } catch {
+2543:       message.error('获取数据失败');
+2544:     } finally {
+2545:       setLoading(false);
+2546:     }
+2547:   };
+2548:   useEffect(() => {
+2549:     fetchData();
+2550:   }, [pagination.page, pagination.pageSize, filters, stage]);
+2551:   const handleDelete = async (id: number) => {
+2552:     try {
+2553:       await api.deleteActivist(id, stage);
+2554:       message.success('删除成功');
+2555:       fetchData();
+2556:     } catch {
+2557:       message.error('删除失败');
+2558:     }
+2559:   };
+2560:   const handleBatchDelete = async () => {
+2561:     if (selectedRowKeys.length === 0) {
+2562:       message.warning('请先选择要删除的记录');
+2563:       return;
+2564:     }
+2565:     try {
+2566:       const res = await api.batchDelete(selectedRowKeys, stage);
+2567:       message.success(res.message);
+2568:       setSelectedRowKeys([]);
+2569:       fetchData();
+2570:     } catch {
+2571:       message.error('批量删除失败');
+2572:     }
+2573:   };
+2574:   const handleExport = async () => {
+2575:     try {
+2576:       await api.exportActivists(stage);
+2577:       message.success('导出成功');
+2578:     } catch {
+2579:       message.error('导出失败');
+2580:     }
+2581:   };
+2582:   const handleSubmitApproval = async (id: number) => {
+2583:     try {
+2584:       await api.submitForApproval(id, stage);
+2585:       message.success('已提交审批');
+2586:       fetchData();
+2587:     } catch {
+2588:       message.error('提交审批失败');
+2589:     }
+2590:   };
+2591:   const statusConfig: Record<string, { color: string; text: string }> = {
+2592:     DRAFT: { color: 'default', text: '草稿' },
+2593:     PENDING: { color: 'processing', text: '待审批' },
+2594:     APPROVED: { color: 'success', text: '已通过' },
+2595:     REJECTED: { color: 'error', text: '已驳回' },
+2596:     RETURNED: { color: 'warning', text: '已退回' },
+2597:   };
+2598:   const columns: ColumnsType<Activist> = [
+2599:     { title: '序号', dataIndex: 'id', width: 60 },
+2600:     { title: '姓名', dataIndex: 'name', width: 80 },
+2601:     {
+2602:       title: '性别',
+2603:       dataIndex: 'gender',
+2604:       width: 60,
+2605:       render: (v: string) => v === 'MALE' ? '男' : '女'
+2606:     },
+2607:     {
+2608:       title: '出生日期',
+2609:       dataIndex: 'birthDate',
+2610:       width: 100,
+2611:       render: (v: string) => v ? new Date(v).toLocaleDateString('zh-CN') : ''
+2612:     },
+2613:     { title: '民族', dataIndex: 'ethnicity', width: 60 },
+2614:     { title: '籍贯', dataIndex: 'nativePlace', width: 100 },
+2615:     { title: '专业', dataIndex: 'major', width: 120 },
+2616:     { title: '年级', dataIndex: 'grade', width: 60 },
+2617:     { title: '班级', dataIndex: 'classNo', width: 60 },
+2618:     {
+2619:       title: '学历',
+2620:       dataIndex: 'educationLevel',
+2621:       width: 100,
+2622:       render: (v: string) => {
+2623:         const map: Record<string, string> = { UNDERGRADUATE: '本科', MASTER: '硕士', DOCTOR: '博士' };
+2624:         return map[v] || v;
+2625:       }
+2626:     },
+2627:     { title: '职务', dataIndex: 'position', width: 80 },
+2628:     {
+2629:       title: '申请时间',
+2630:       dataIndex: 'applicationDate',
+2631:       width: 100,
+2632:       render: (v: string) => v ? new Date(v).toLocaleDateString('zh-CN') : ''
+2633:     },
+2634:     {
+2635:       title: '确定时间',
+2636:       dataIndex: 'activistDate',
+2637:       width: 100,
+2638:       render: (v: string) => v ? new Date(v).toLocaleDateString('zh-CN') : ''
+2639:     },
+2640:     { title: '成绩', dataIndex: 'trainingScore', width: 60 },
+2641:     {
+2642:       title: '校验',
+2643:       dataIndex: 'validationStatus',
+2644:       width: 70,
+2645:       render: (v: string) => {
+2646:         const colorMap: Record<string, string> = { PASSED: 'green', WARNING: 'orange', FAILED: 'red' };
+2647:         const textMap: Record<string, string> = { PASSED: '通过', WARNING: '警告', FAILED: '失败' };
+2648:         return <Tag color={colorMap[v]}>{textMap[v]}</Tag>;
+2649:       }
+2650:     },
+2651:     {
+2652:       title: '流程状态',
+2653:       dataIndex: 'approvalStatus',
+2654:       width: 90,
+2655:       render: (v: string) => {
+2656:         const cfg = statusConfig[v] || { color: 'default', text: v };
+2657:         return <Tag color={cfg.color}>{cfg.text}</Tag>;
+2658:       },
+2659:     },
+2660:     {
+2661:       title: '测试',
+2662:       dataIndex: 'isTestData',
+2663:       width: 60,
+2664:       render: (v: boolean) => v ? <Tag color="purple">测试</Tag> : null
+2665:     },
+2666:     {
+2667:       title: '操作',
+2668:       width: 100,
+2669:       fixed: 'right',
+2670:       render: (_: unknown, record: Activist) => (
+2671:         <Space size="small">
+2672:           <Button type="link" size="small" icon={<EditOutlined />} onClick={() => navigate(`${routePath}/form/${record.id}`)} />
+2673:           {['DRAFT', 'RETURNED', 'REJECTED'].includes(record.approvalStatus) && (
+2674:             <Button type="link" size="small" icon={<SendOutlined />} onClick={() => handleSubmitApproval(record.id)} />
+2675:           )}
+2676:           <Popconfirm title="确认删除？" onConfirm={() => handleDelete(record.id)}>
+2677:             <Button type="link" size="small" danger icon={<DeleteOutlined />} />
+2678:           </Popconfirm>
+2679:         </Space>
+2680:       ),
+2681:     },
+2682:   ];
+2683:   return (
+2684:     <div className="page-container">
+2685:       <div className="page-title">{stageMeta.shortName}数据列表</div>
+2686:       <Space style={{ marginBottom: 16 }} wrap>
+2687:         <Input
+2688:           placeholder="搜索姓名"
+2689:           prefix={<SearchOutlined />}
+2690:           allowClear
+2691:           onChange={(e) => setFilters(prev => ({ ...prev, name: e.target.value || undefined }))}
+2692:           style={{ width: 150 }}
+2693:         />
+2694:         <Select
+2695:           placeholder="性别"
+2696:           allowClear
+2697:           style={{ width: 100 }}
+2698:           onChange={(v) => setFilters(prev => ({ ...prev, gender: v }))}
+2699:           options={GENDERS.map(g => ({ label: g.label, value: g.value }))}
+2700:         />
+2701:         <Select
+2702:           placeholder="流程状态"
+2703:           allowClear
+2704:           style={{ width: 120 }}
+2705:           value={filters.approvalStatus}
+2706:           onChange={(v) => setFilters(prev => ({ ...prev, approvalStatus: v }))}
+2707:           options={Object.entries(statusConfig).map(([value, cfg]) => ({ label: cfg.text, value }))}
+2708:         />
+2709:         <Select
+2710:           placeholder="学历"
+2711:           allowClear
+2712:           style={{ width: 120 }}
+2713:           onChange={(v) => setFilters(prev => ({ ...prev, educationLevel: v }))}
+2714:           options={EDUCATION_LEVELS.map(e => ({ label: e.label, value: e.value }))}
+2715:         />
+2716:         <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate(`${routePath}/form`)}>
+2717:           新增记录
+2718:         </Button>
+2719:         <Button icon={<DownloadOutlined />} onClick={handleExport}>
+2720:           导出 Excel
+2721:         </Button>
+2722:         <Button icon={<UploadOutlined />} onClick={() => setImportModalOpen(true)}>
+2723:           导入 Excel
+2724:         </Button>
+2725:         {selectedRowKeys.length > 0 && (
+2726:           <Popconfirm
+2727:             title="确认批量删除"
+2728:             description={`将删除 ${selectedRowKeys.length} 条记录，是否继续？`}
+2729:             onConfirm={handleBatchDelete}
+2730:             okText="确认"
+2731:             cancelText="取消"
+2732:           >
+2733:             <Button danger icon={<DeleteOutlined />}>
+2734:               批量删除 ({selectedRowKeys.length})
+2735:             </Button>
+2736:           </Popconfirm>
+2737:         )}
+2738:       </Space>
+2739:       <ImportModal
+2740:         open={importModalOpen}
+2741:         stage={stage}
+2742:         onClose={() => setImportModalOpen(false)}
+2743:         onSuccess={() => {
+2744:           setImportModalOpen(false);
+2745:           fetchData();
+2746:         }}
+2747:       />
+2748:       <Table
+2749:         rowKey="id"
+2750:         columns={columns}
+2751:         dataSource={data}
+2752:         loading={loading}
+2753:         scroll={{ x: 1600 }}
+2754:         rowSelection={{
+2755:           selectedRowKeys,
+2756:           onChange: (keys) => setSelectedRowKeys(keys as number[]),
+2757:         }}
+2758:         pagination={{
+2759:           current: pagination.page,
+2760:           pageSize: pagination.pageSize,
+2761:           total: pagination.total,
+2762:           showSizeChanger: true,
+2763:           showQuickJumper: true,
+2764:           showTotal: (total) => `共 ${total} 条`,
+2765:           onChange: (page, pageSize) => setPagination(prev => ({ ...prev, page, pageSize })),
+2766:         }}
+2767:       />
+2768:     </div>
+2769:   );
+2770: }
+2771: // ===== 文件：packages/web/src/pages/ListPage.tsx 结束 =====
+2772: // ===== 文件：packages/web/src/pages/PlatformOverviewPage.tsx 开始 =====
+2773: import { useEffect, useState } from 'react';
+2774: import { Card, Col, Row, Statistic, Spin, message, Button, Space } from 'antd';
+2775: import { UsergroupAddOutlined, RiseOutlined, ClockCircleOutlined, CheckCircleOutlined, WarningOutlined } from '@ant-design/icons';
+2776: import { useNavigate } from 'react-router-dom';
+2777: import type { PlatformOverview } from '@mh/shared';
+2778: import { api } from '../services/api';
+2779: import { getStageRoutePath } from '../constants/stage';
+2780: export default function PlatformOverviewPage() {
+2781:   const navigate = useNavigate();
+2782:   const [loading, setLoading] = useState(true);
+2783:   const [overview, setOverview] = useState<PlatformOverview | null>(null);
+2784:   useEffect(() => {
+2785:     const fetchData = async () => {
+2786:       setLoading(true);
+2787:       try {
+2788:         const res = await api.getPlatformOverview();
+2789:         setOverview(res.data);
+2790:       } catch {
+2791:         message.error('加载综合首页数据失败');
+2792:       } finally {
+2793:         setLoading(false);
+2794:       }
+2795:     };
+2796:     fetchData();
+2797:   }, []);
+2798:   if (loading) {
+2799:     return (
+2800:       <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+2801:         <Spin size="large" />
+2802:       </div>
+2803:     );
+2804:   }
+2805:   return (
+2806:     <div className="page-container">
+2807:       <div className="page-title">综合首页</div>
+2808:       <Row gutter={[16, 16]}>
+2809:         <Col xs={24} sm={12} md={8} lg={6}>
+2810:           <Card className="gov-stat-card accent-1" bordered={false}>
+2811:             <Statistic title="平台总人数" value={overview?.total || 0} prefix={<UsergroupAddOutlined style={{ color: '#C8102E' }} />} />
+2812:           </Card>
+2813:         </Col>
+2814:         <Col xs={24} sm={12} md={8} lg={6}>
+2815:           <Card className="gov-stat-card accent-2" bordered={false}>
+2816:             <Statistic title="本月新增" value={overview?.thisMonth || 0} prefix={<RiseOutlined style={{ color: '#D4AF37' }} />} />
+2817:           </Card>
+2818:         </Col>
+2819:         <Col xs={24} sm={12} md={8} lg={6}>
+2820:           <Card className="gov-stat-card accent-3" bordered={false}>
+2821:             <Statistic title="审批中" value={overview?.pending || 0} prefix={<ClockCircleOutlined style={{ color: '#8A0B20' }} />} />
+2822:           </Card>
+2823:         </Col>
+2824:         <Col xs={24} sm={12} md={8} lg={6}>
+2825:           <Card className="gov-stat-card accent-4" bordered={false}>
+2826:             <Statistic title="已通过" value={overview?.approved || 0} prefix={<CheckCircleOutlined style={{ color: '#E23D28' }} />} />
+2827:           </Card>
+2828:         </Col>
+2829:         <Col xs={24} sm={12} md={8} lg={6}>
+2830:           <Card className="gov-stat-card accent-2" bordered={false}>
+2831:             <Statistic title="异常数据" value={overview?.abnormal || 0} prefix={<WarningOutlined style={{ color: '#D4AF37' }} />} />
+2832:           </Card>
+2833:         </Col>
+2834:       </Row>
+2835:       <Row gutter={[16, 16]} style={{ marginTop: 24 }}>
+2836:         {(overview?.stages || []).map((item) => (
+2837:           <Col xs={24} md={8} key={item.stage}>
+2838:             <Card title={item.label} className="chart-card-wrapper" bordered={false}>
+2839:               <Space direction="vertical" size={12} style={{ width: '100%' }}>
+2840:                 <Statistic title="总人数" value={item.total} />
+2841:                 <Statistic title="本月新增" value={item.thisMonth} />
+2842:                 <Statistic title="待审批" value={item.pending} />
+2843:                 <Statistic title="已通过" value={item.approved} />
+2844:                 <Space>
+2845:                   <Button type="primary" onClick={() => navigate(`${getStageRoutePath(item.stage)}/dashboard`)}>
+2846:                     查看看板
+2847:                   </Button>
+2848:                   <Button onClick={() => navigate(`${getStageRoutePath(item.stage)}/list`)}>
+2849:                     进入列表
+2850:                   </Button>
+2851:                 </Space>
+2852:               </Space>
+2853:             </Card>
+2854:           </Col>
+2855:         ))}
+2856:       </Row>
+2857:     </div>
+2858:   );
+2859: }
+2860: // ===== 文件：packages/web/src/pages/PlatformOverviewPage.tsx 结束 =====
+2861: // ===== 文件：packages/web/src/services/api.ts 开始 =====
+2862: import axios from 'axios';
+2863: import type {
+2864:   Activist,
+2865:   ActivistInput,
+2866:   ActivistListParams,
+2867:   PaginatedResult,
+2868:   ApiResponse,
+2869:   StatisticsOverview,
+2870:   GroupStatItem,
+2871:   ValidationResult,
+2872:   PartyStage,
+2873:   PlatformOverview,
+2874:   SubmissionMode,
+2875: } from '@mh/shared';
+2876: const instance = axios.create({
+2877:   baseURL: '/api/v1',
+2878:   timeout: 30000,
+2879: });
+2880: instance.interceptors.response.use(
+2881:   (response) => response.data,
+2882:   (error) => {
+2883:     const message = error.response?.data?.message || error.message || '请求失败';
+2884:     return Promise.reject(new Error(message));
+2885:   }
+2886: );
+2887: function withStage(stage: PartyStage, params?: Record<string, unknown>) {
+2888:   return { ...(params || {}), stage };
+2889: }
+2890: export const api = {
+2891:   getActivists: (params: ActivistListParams): Promise<ApiResponse<PaginatedResult<Activist>>> => {
+2892:     const stage = (params.stage || 'ACTIVIST') as PartyStage;
+2893:     return instance.get('/activists', { params: withStage(stage, params as unknown as Record<string, unknown>) });
+2894:   },
+2895:   getActivist: (id: number, stage: PartyStage): Promise<ApiResponse<Activist>> =>
+2896:     instance.get(`/activists/${id}`, { params: { stage } }),
+2897:   createActivist: (data: ActivistInput, stage: PartyStage, submissionMode: SubmissionMode): Promise<ApiResponse<Activist>> =>
+2898:     instance.post('/activists', { ...data, stage, submissionMode }),
+2899:   updateActivist: (id: number, data: ActivistInput, stage: PartyStage, submissionMode?: SubmissionMode): Promise<ApiResponse<Activist>> =>
+2900:     instance.put(`/activists/${id}`, { ...data, stage, submissionMode }),
+2901:   deleteActivist: (id: number, stage: PartyStage): Promise<ApiResponse<null>> =>
+2902:     instance.delete(`/activists/${id}`, { params: { stage } }),
+2903:   validateActivist: (data: ActivistInput): Promise<ApiResponse<ValidationResult>> =>
+2904:     instance.post('/activists/validate', data),
+2905:   exportActivists: async (stage: PartyStage, params?: { isTestData?: boolean }): Promise<void> => {
+2906:     const response = await axios.get('/api/v1/activists/export', {
+2907:       params: withStage(stage, params),
+2908:       responseType: 'blob',
+2909:     });
+2910:     const url = window.URL.createObjectURL(new Blob([response.data]));
+2911:     const link = document.createElement('a');
+2912:     link.href = url;
+2913:     const stageMap: Record<PartyStage, string> = {
+2914:       ACTIVIST: '入党积极分子备案表',
+2915:       DEVELOPMENT_TARGET: '发展对象备案表',
+2916:       PROBATIONARY: '预备党员备案表',
+2917:     };
+2918:     const filename = `${stageMap[stage]}_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.xlsx`;
+2919:     link.setAttribute('download', filename);
+2920:     document.body.appendChild(link);
+2921:     link.click();
+2922:     link.remove();
+2923:     window.URL.revokeObjectURL(url);
+2924:   },
+2925:   getOverview: (stage: PartyStage): Promise<ApiResponse<StatisticsOverview>> =>
+2926:     instance.get('/statistics/overview', { params: { stage } }),
+2927:   getByEducation: (stage: PartyStage): Promise<ApiResponse<GroupStatItem[]>> =>
+2928:     instance.get('/statistics/by-education', { params: { stage } }),
+2929:   getByGrade: (stage: PartyStage): Promise<ApiResponse<GroupStatItem[]>> =>
+2930:     instance.get('/statistics/by-grade', { params: { stage } }),
+2931:   getByGender: (stage: PartyStage): Promise<ApiResponse<GroupStatItem[]>> =>
+2932:     instance.get('/statistics/by-gender', { params: { stage } }),
+2933:   getByEthnicity: (stage: PartyStage): Promise<ApiResponse<GroupStatItem[]>> =>
+2934:     instance.get('/statistics/by-ethnicity', { params: { stage } }),
+2935:   getMonthlyTrend: (stage: PartyStage): Promise<ApiResponse<GroupStatItem[]>> =>
+2936:     instance.get('/statistics/monthly-trend', { params: { stage } }),
+2937:   getPlatformOverview: (): Promise<ApiResponse<PlatformOverview>> =>
+2938:     instance.get('/statistics/platform-overview'),
+2939:   generateTestData: (count: number, stage: PartyStage): Promise<ApiResponse<{ count: number }>> =>
+2940:     instance.post('/generator/activists', { count, stage }),
+2941:   clearTestData: (stage: PartyStage): Promise<ApiResponse<{ count: number }>> =>
+2942:     instance.delete('/activists/test-data', { params: { stage } }),
+2943:   batchDelete: (ids: number[], stage: PartyStage): Promise<ApiResponse<{ count: number }>> =>
+2944:     instance.post('/activists/batch-delete', { ids, stage }),
+2945:   getApprovalList: (stage: PartyStage, params: { status?: string; page?: number; pageSize?: number }): Promise<ApiResponse<PaginatedResult<Activist>>> =>
+2946:     instance.get('/approval', { params: withStage(stage, params as Record<string, unknown>) }),
+2947:   getApprovalStats: (stage: PartyStage): Promise<ApiResponse<{ pending: number; approved: number; rejected: number; returned: number; total: number }>> =>
+2948:     instance.get('/approval/stats', { params: { stage } }),
+2949:   getApprovalRecords: (id: number, stage: PartyStage): Promise<ApiResponse<{ id: number; action: string; comment: string | null; approver: string; createdAt: string }[]>> =>
+2950:     instance.get(`/approval/${id}/records`, { params: { stage } }),
+2951:   submitForApproval: (id: number, stage: PartyStage): Promise<ApiResponse<Activist>> =>
+2952:     instance.post(`/approval/${id}/submit`, { stage }),
+2953:   approve: (id: number, data: { action: string; comment?: string; approver: string }, stage: PartyStage): Promise<ApiResponse<Activist>> =>
+2954:     instance.post(`/approval/${id}/approve`, { ...data, stage }),
+2955:   importFromExcel: async (file: File, stage: PartyStage): Promise<ApiResponse<{
+2956:     total: number;
+2957:     success: number;
+2958:     failed: number;
+2959:     errors: { row: number; message: string }[];
+2960:   }>> => {
+2961:     const formData = new FormData();
+2962:     formData.append('file', file);
+2963:     formData.append('stage', stage);
+2964:     return instance.post('/import/excel', formData, {
+2965:       headers: { 'Content-Type': 'multipart/form-data' },
+2966:     });
+2967:   },
+2968: };
+2969: // ===== 文件：packages/web/src/services/api.ts 结束 =====
+2970: // ===== 文件：packages/web/index.html 开始 =====
+2971: <!DOCTYPE html>
+2972: <html lang="zh-CN">
+2973:   <head>
+2974:     <meta charset="UTF-8" />
+2975:     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+2976:     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+2977:     <title>入党积极分子备案管理系统</title>
+2978:   </head>
+2979:   <body>
+2980:     <div id="root"></div>
+2981:     <script type="module" src="/src/main.tsx"></script>
+2982:   </body>
+2983: </html>
+2984: // ===== 文件：packages/web/index.html 结束 =====
+2985: // ===== 文件：packages/web/vite.config.ts 开始 =====
+2986: import { defineConfig } from 'vite';
+2987: import react from '@vitejs/plugin-react';
+2988: export default defineConfig({
+2989:   plugins: [react()],
+2990:   server: {
+2991:     port: 5173,
+2992:     proxy: {
+2993:       '/api': {
+2994:         target: 'http://localhost:3001',
+2995:         changeOrigin: true,
+2996:       },
+2997:     },
+2998:   },
+2999: });
+3000: // ===== 文件：packages/web/vite.config.ts 结束 =====

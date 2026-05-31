@@ -1,0 +1,3000 @@
+0001: // === 文件: build.py 开始 ===
+0002: """
+0003: build.py — PyInstaller 打包脚本
+0004: 用法:
+0005: python build.py
+0006: 生成结果:
+0007: dist/党务智检/党务智检.exe
+0008: """
+0009: import os
+0010: import sys
+0011: import subprocess
+0012: import shutil
+0013: # 项目根目录
+0014: BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+0015: DIST_DIR = os.path.join(BASE_DIR, "dist")
+0016: BUILD_DIR = os.path.join(BASE_DIR, "build")
+0017: APP_NAME = "党务智检"
+0018: MAIN_SCRIPT = os.path.join(BASE_DIR, "main.py")
+0019: def check_pyinstaller():
+0020: """检查 PyInstaller 是否安装"""
+0021: try:
+0022: import PyInstaller
+0023: print(f"✅ PyInstaller 版本: {PyInstaller.__version__}")
+0024: return True
+0025: except ImportError:
+0026: print("❌ PyInstaller 未安装，正在安装...")
+0027: subprocess.check_call([sys.executable, "-m", "pip", "install", "pyinstaller"])
+0028: print("✅ PyInstaller 安装完成")
+0029: return True
+0030: def clean_build():
+0031: """清理旧的构建文件"""
+0032: for d in [DIST_DIR, BUILD_DIR]:
+0033: if os.path.exists(d):
+0034: shutil.rmtree(d)
+0035: print(f"🗑️ 已清理: {d}")
+0036: def build():
+0037: """执行打包"""
+0038: print("=" * 60)
+0039: print(f"🔨 开始构建 {APP_NAME}")
+0040: print("=" * 60)
+0041: # 检查依赖
+0042: check_pyinstaller()
+0043: # 清理
+0044: clean_build()
+0045: # 收集需要打包的数据文件
+0046: # 格式: (源路径, 在打包后的目标相对路径)
+0047: datas = [
+0048: # QSS 主题文件
+0049: (os.path.join(BASE_DIR, "ui", "theme.qss"), "ui"),
+0050: # 配置文件
+0051: (os.path.join(BASE_DIR, "infra", "config", "field_mapping.json"), os.path.join("infra", "config")),
+0052: (os.path.join(BASE_DIR, "infra", "config", "field_aliases.json"), os.path.join("infra", "config")),
+0053: (os.path.join(BASE_DIR, "infra", "config", "rules.json"), os.path.join("infra", "config")),
+0054: ]
+0055: # 构建 --add-data 参数
+0056: add_data_args = []
+0057: for src, dst in datas:
+0058: if os.path.exists(src):
+0059: add_data_args.extend(["--add-data", f"{src};{dst}"])
+0060: print(f"  📦 包含资源: {os.path.basename(src)} → {dst}")
+0061: else:
+0062: print(f"  ⚠️ 资源不存在, 跳过: {src}")
+0063: # 需要的隐式导入 (PyInstaller 可能无法自动检测)
+0064: hidden_imports = [
+0065: "PySide6.QtWidgets",
+0066: "PySide6.QtCore",
+0067: "PySide6.QtGui",
+0068: "matplotlib",
+0069: "matplotlib.backends.backend_qtagg",
+0070: "matplotlib.figure",
+0071: "openpyxl",
+0072: "sqlite3",
+0073: ]
+0074: hidden_import_args = []
+0075: for mod in hidden_imports:
+0076: hidden_import_args.extend(["--hidden-import", mod])
+0077: # 构建命令 (单文件模式)
+0078: cmd = [
+0079: sys.executable, "-m", "PyInstaller",
+0080: "--noconfirm",           # 不确认覆盖
+0081: "--onefile",             # 单文件模式，生成单个 EXE
+0082: "--windowed",            # 无控制台窗口 (GUI 模式)
+0083: "--name", APP_NAME,      # 应用名称
+0084: "--clean",               # 清理临时文件
+0085: *add_data_args,          # 数据文件
+0086: *hidden_import_args,     # 隐式导入
+0087: # 排除不需要的大模块以减小体积
+0088: "--exclude-module", "tkinter",
+0089: "--exclude-module", "unittest",
+0090: "--exclude-module", "test",
+0091: "--exclude-module", "numpy.tests",
+0092: # 路径
+0093: "--paths", BASE_DIR,
+0094: "--distpath", DIST_DIR,
+0095: "--workpath", BUILD_DIR,
+0096: MAIN_SCRIPT,
+0097: ]
+0098: print(f"\n🚀 执行打包命令 (单文件模式)...")
+0099: print(f"  {' '.join(cmd[:10])} ...")
+0100: result = subprocess.run(cmd, cwd=BASE_DIR)
+0101: if result.returncode == 0:
+0102: exe_path = os.path.join(DIST_DIR, f"{APP_NAME}.exe")
+0103: if os.path.exists(exe_path):
+0104: size_mb = os.path.getsize(exe_path) / (1024 * 1024)
+0105: print(f"\n{'=' * 60}")
+0106: print(f"✅ 构建成功！")
+0107: print(f"{'=' * 60}")
+0108: print(f"  📄 可执行文件: {exe_path}")
+0109: print(f"  📏 文件大小: {size_mb:.1f} MB")
+0110: print(f"\n  💡 提示: 直接将 '{APP_NAME}.exe' 发送给用户即可使用")
+0111: else:
+0112: print(f"\n❌ 构建可能存在问题, 未找到输出文件: {exe_path}")
+0113: else:
+0114: print(f"\n❌ 构建失败 (返回码: {result.returncode})")
+0115: return result.returncode
+0116: if __name__ == "__main__":
+0117: sys.exit(build())
+0118: // === 文件: build.py 结束 ===
+0119: // === 文件: clean_ui.py 开始 ===
+0120: import os
+0121: import re
+0122: UI_DIR = r"c:\Users\Administrator\Documents\ruanzhu\PartyFlow\partycheck\ui"
+0123: # List of all emojis used in the project strings
+0124: emojis_to_remove = [
+0125: "📊", "📋", "⚠️", "📤", "🔄", "📈", "🔍", "📁", "🕐", "📉", "✅", "👥", "🔴", "🟡", "🔵", "📝", "🔧", "📄", "📥", "⚙️", "📅", "🏆", "📂", "ℹ️", "❌",
+0126: "⏳", "💡", "📏", "👤", "🚀", "💾"
+0127: ]
+0128: def clean_file(filepath):
+0129: with open(filepath, "r", encoding="utf-8") as f:
+0130: content = f.read()
+0131: # Special handling: Some emojis had spaces before or after them, remove those alongside the emoji.
+0132: for emoji in emojis_to_remove:
+0133: # Match emoji with optional surrounding spaces, but be careful not to merge unrelated words.
+0134: # Simple string replacement is safer.
+0135: content = content.replace(f" {emoji} ", "")
+0136: content = content.replace(f"{emoji} ", "")
+0137: content = content.replace(f" {emoji}", "")
+0138: content = content.replace(emoji, "")
+0139: with open(filepath, "w", encoding="utf-8") as f:
+0140: f.write(content)
+0141: print(f"Cleaned {filepath}")
+0142: for root, dirs, files in os.walk(UI_DIR):
+0143: for file in files:
+0144: if file.endswith(".py"):
+0145: clean_file(os.path.join(root, file))
+0146: print("All emojis removed successfully!")
+0147: // === 文件: clean_ui.py 结束 ===
+0148: // === 文件: cli.py 开始 ===
+0149: """
+0150: cli.py — 命令行入口
+0151: 支持通过命令行完成导入、校验、导出全流程。
+0152: 用法:
+0153: python cli.py validate <文件路径> [--export <导出目录>]
+0154: python cli.py stats
+0155: python cli.py rules [--export <输出路径>]
+0156: """
+0157: import argparse
+0158: import sys
+0159: import os
+0160: import json
+0161: import time
+0162: # 确保项目路径在 sys.path 中
+0163: sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+0164: def cmd_validate(args):
+0165: """执行校验流程"""
+0166: from app.import_service import ImportService
+0167: from app.validation_service import ValidationService
+0168: from app.export_service import ExportService
+0169: from app.stats_service import StatsService
+0170: from infra.db.sqlite_client import SQLiteClient
+0171: file_path = args.file
+0172: if not os.path.exists(file_path):
+0173: print(f"❌ 文件不存在: {file_path}")
+0174: return 1
+0175: print(f"📥 正在导入: {os.path.basename(file_path)}")
+0176: # 导入
+0177: import_svc = ImportService()
+0178: import_result = import_svc.import_file(file_path)
+0179: if not import_result.success:
+0180: print(f"❌ 导入失败: {import_result.message}")
+0181: return 1
+0182: print(f"✅ 识别为: {import_result.table_type_name}，共 {import_result.record_count} 条数据")
+0183: # 校验
+0184: print("🔍 正在规范化和校验...")
+0185: val_svc = ValidationService()
+0186: val_result = val_svc.validate(import_result)
+0187: print(f"\n{'='*60}")
+0188: print(f"📊 校验结果: {val_result.table_type_name}")
+0189: print(f"{'='*60}")
+0190: print(f"  总人数:    {val_result.total_count}")
+0191: print(f"  正常:      {val_result.normal_count}")
+0192: print(f"  异常:      {val_result.issue_count}")
+0193: print(f"  严重错误:  {val_result.critical_count}")
+0194: print(f"  一般错误:  {val_result.warning_count}")
+0195: print(f"  风险提示:  {val_result.info_count}")
+0196: print(f"  规范化修正: {val_result.normalization_fixes}")
+0197: print(f"  耗时:      {val_result.duration_ms}ms")
+0198: print(f"{'='*60}\n")
+0199: # 显示异常详情
+0200: if val_result.issues:
+0201: print("⚠️ 异常详情:")
+0202: for i, issue in enumerate(val_result.issues[:50], 1):
+0203: severity_icon = {"严重错误": "🔴", "一般错误": "🟡", "风险提示": "🔵"}.get(issue.severity, "⚪")
+0204: print(f"  {i}. {severity_icon} [{issue.severity}] 行{issue.row_index} {issue.person_name}")
+0205: print(f"     字段: {issue.field_name}")
+0206: print(f"     原因: {issue.message}")
+0207: if issue.suggestion:
+0208: print(f"     建议: {issue.suggestion}")
+0209: print()
+0210: if len(val_result.issues) > 50:
+0211: print(f"  ... 还有 {len(val_result.issues) - 50} 条异常未显示")
+0212: # 记录到数据库
+0213: try:
+0214: db = SQLiteClient()
+0215: db.initialize()
+0216: stats_svc = StatsService(db)
+0217: stats_svc.record_task(
+0218: file_name=val_result.file_name,
+0219: table_type=val_result.table_type,
+0220: table_type_name=val_result.table_type_name,
+0221: record_count=val_result.total_count,
+0222: issue_count=val_result.issue_count,
+0223: critical_count=val_result.critical_count,
+0224: warning_count=val_result.warning_count,
+0225: info_count=val_result.info_count,
+0226: normalization_fixes=val_result.normalization_fixes,
+0227: duration_ms=val_result.duration_ms,
+0228: )
+0229: except Exception:
+0230: pass
+0231: # 导出
+0232: if args.export:
+0233: export_dir = args.export
+0234: os.makedirs(export_dir, exist_ok=True)
+0235: print(f"📤 正在导出到: {export_dir}")
+0236: export_svc = ExportService()
+0237: export_result = export_svc.export_all(val_result, export_dir)
+0238: print(f"✅ {export_result.message}")
+0239: return 0
+0240: def cmd_stats(args):
+0241: """显示统计摘要"""
+0242: from app.stats_service import StatsService
+0243: from infra.db.sqlite_client import SQLiteClient
+0244: db = SQLiteClient()
+0245: db.initialize()
+0246: stats_svc = StatsService(db)
+0247: data = stats_svc.get_dashboard_data()
+0248: today = data.get("today", {})
+0249: total = data.get("total", {})
+0250: print(f"\n{'='*50}")
+0251: print("📈 党务智检 — 使用统计")
+0252: print(f"{'='*50}")
+0253: print(f"\n📅 今日数据:")
+0254: print(f"  处理次数: {today.get('run_count', 0)}")
+0255: print(f"  处理量:   {today.get('processed_count', 0)}")
+0256: print(f"  异常数:   {today.get('issue_count', 0)}")
+0257: print(f"\n🏆 累计数据:")
+0258: print(f"  总处理次数: {total.get('total_runs', 0)}")
+0259: print(f"  总处理量:   {total.get('total_processed', 0)}")
+0260: print(f"  总异常数:   {total.get('total_issues', 0)}")
+0261: print(f"  总导出数:   {total.get('total_exports', 0)}")
+0262: recent = data.get("recent_logs", [])
+0263: if recent:
+0264: print(f"\n📜 最近 {min(len(recent), 5)} 条记录:")
+0265: for log in recent[:5]:
+0266: print(f"  {log.get('created_at', '')}  {log.get('file_name', '')}  "
+0267: f"[{log.get('table_type_name', '')}]  "
+0268: f"{log.get('record_count', 0)}条 / {log.get('issue_count', 0)}异常")
+0269: print(f"\n{'='*50}")
+0270: return 0
+0271: def cmd_rules(args):
+0272: """查看/导出规则"""
+0273: from core.rule_engine import load_rules
+0274: rules = load_rules()
+0275: if args.export:
+0276: export_data = []
+0277: for r in rules:
+0278: export_data.append({
+0279: "rule_code": r.rule_code,
+0280: "rule_name": r.rule_name,
+0281: "table_type": r.table_type,
+0282: "description": r.description,
+0283: "severity": r.severity,
+0284: "enabled": r.enabled,
+0285: })
+0286: with open(args.export, "w", encoding="utf-8") as f:
+0287: json.dump(export_data, f, ensure_ascii=False, indent=4)
+0288: print(f"✅ 规则已导出到: {args.export}")
+0289: else:
+0290: TYPE_MAP = {
+0291: "activist": "入党积极分子",
+0292: "development": "发展对象",
+0293: "probationary": "预备党员",
+0294: "full_member": "预备党员转正",
+0295: }
+0296: print(f"\n{'='*70}")
+0297: print("⚙️ 当前校验规则列表")
+0298: print(f"{'='*70}")
+0299: for r in rules:
+0300: status = "✅" if r.enabled else "❌"
+0301: sev = {"critical": "严重", "warning": "一般", "info": "提示"}.get(r.severity, r.severity)
+0302: print(f"  {status} [{sev}] {r.rule_code:20s} {TYPE_MAP.get(r.table_type, r.table_type):10s} {r.rule_name}")
+0303: print(f"\n共 {len(rules)} 条规则")
+0304: return 0
+0305: def main():
+0306: parser = argparse.ArgumentParser(
+0307: prog="partycheck",
+0308: description="党务智检 — 命令行工具",
+0309: epilog="示例: python cli.py validate ./test.xlsx --export ./output",
+0310: )
+0311: subparsers = parser.add_subparsers(dest="command", help="可用命令")
+0312: # validate
+0313: p_validate = subparsers.add_parser("validate", help="导入并校验 Excel 备案表")
+0314: p_validate.add_argument("file", help="Excel 文件路径")
+0315: p_validate.add_argument("--export", help="导出目录路径（可选）", default=None)
+0316: # stats
+0317: subparsers.add_parser("stats", help="查看使用统计")
+0318: # rules
+0319: p_rules = subparsers.add_parser("rules", help="查看或导出规则")
+0320: p_rules.add_argument("--export", help="导出规则 JSON 路径（可选）", default=None)
+0321: args = parser.parse_args()
+0322: if args.command == "validate":
+0323: sys.exit(cmd_validate(args))
+0324: elif args.command == "stats":
+0325: sys.exit(cmd_stats(args))
+0326: elif args.command == "rules":
+0327: sys.exit(cmd_rules(args))
+0328: else:
+0329: parser.print_help()
+0330: sys.exit(0)
+0331: if __name__ == "__main__":
+0332: main()
+0333: // === 文件: cli.py 结束 ===
+0334: // === 文件: generate_git_screenshot.py 开始 ===
+0335: import subprocess
+0336: from PIL import Image, ImageDraw, ImageFont
+0337: import os
+0338: def get_git_log():
+0339: try:
+0340: # 格式化输出：哈希 提交日期 提交信息
+0341: cmd = ["git", "log", "--graph", "--oneline", "--all", "--decorate"]
+0342: result = subprocess.run(cmd, capture_mode=True, text=True, encoding='utf-8')
+0343: return result.stdout
+0344: except Exception as e:
+0345: return f"Error getting git log: {e}"
+0346: def create_git_image(text, output_path):
+0347: # 配置
+0348: font_path = "C:/Windows/Fonts/msyh.ttc" # 微软雅黑
+0349: if not os.path.exists(font_path):
+0350: font_path = "C:/Windows/Fonts/simhei.ttf" # 黑体兜底
+0351: font_size = 18
+0352: line_spacing = 6
+0353: padding = 40
+0354: try:
+0355: font = ImageFont.truetype(font_path, font_size)
+0356: except:
+0357: font = ImageFont.load_default()
+0358: lines = text.splitlines()
+0359: # 计算画布大小
+0360: max_w = 0
+0361: total_h = padding * 2
+0362: # 模拟渲染测量宽度
+0363: temp_img = Image.new('RGB', (1, 1))
+0364: temp_draw = ImageDraw.Draw(temp_img)
+0365: for line in lines:
+0366: bbox = temp_draw.textbbox((0, 0), line, font=font)
+0367: w = bbox[2] - bbox[0]
+0368: max_w = max(max_w, w)
+0369: total_h += (bbox[3] - bbox[1]) + line_spacing
+0370: width = max_w + padding * 2
+0371: height = total_h
+0372: # 创建图片 (深色终端风格)
+0373: bg_color = (30, 30, 30) # VS Code 风格背景
+0374: text_color = (204, 204, 204) # 浅灰文字
+0375: img = Image.new('RGB', (int(width), int(height)), color=bg_color)
+0376: draw = ImageDraw.Draw(img)
+0377: y = padding
+0378: for line in lines:
+0379: draw.text((padding, y), line, fill=text_color, font=font)
+0380: bbox = draw.textbbox((0, 0), line, font=font)
+0381: y += (bbox[3] - bbox[1]) + line_spacing
+0382: img.save(output_path)
+0383: print(f"Git log screenshot saved to: {output_path}")
+0384: if __name__ == "__main__":
+0385: log_text = get_git_log()
+0386: os.makedirs("screenshots_rich", exist_ok=True)
+0387: create_git_image(log_text, "screenshots_rich/10_git_log_rich.png")
+0388: // === 文件: generate_git_screenshot.py 结束 ===
+0389: // === 文件: generate_missing_screenshots.py 开始 ===
+0390: import sys
+0391: import os
+0392: import time
+0393: from PySide6.QtWidgets import QApplication
+0394: from PySide6.QtCore import Qt, QTimer
+0395: from PySide6.QtGui import QPixmap
+0396: # 确保项目根目录在 sys.path 中
+0397: project_root = os.path.dirname(os.path.abspath(__file__))
+0398: sys.path.insert(0, project_root)
+0399: from ui.main_window import MainWindow
+0400: def capture_widget(widget, filename):
+0401: """捕捉并保存组件截图"""
+0402: pixmap = widget.grab()
+0403: os.makedirs("screenshots_rich", exist_ok=True)
+0404: path = os.path.join("screenshots_rich", filename)
+0405: pixmap.save(path, "PNG")
+0406: print(f"Saved screenshot: {path}")
+0407: return path
+0408: def run_automation():
+0409: app = QApplication(sys.argv)
+0410: app.setApplicationName("PartyCheckAutomationMissing")
+0411: window = MainWindow()
+0412: window.show()
+0413: window.resize(1200, 800)
+0414: app.processEvents()
+0415: time.sleep(2)
+0416: screenshots_taken = []
+0417: test_file = os.path.join(project_root, "test_data", "real_anonymized", "积极分子_上半年_50人.xlsx")
+0418: def step_1_load_data():
+0419: print(f"Loading test file: {test_file}")
+0420: window._switch_page(1) # Import Page
+0421: app.processEvents()
+0422: window.import_page._on_files_selected([test_file])
+0423: def wait_for_processed():
+0424: results = window.import_page.get_all_results()
+0425: if len(results) >= 1:
+0426: print("File processed.")
+0427: app.processEvents()
+0428: time.sleep(1)
+0429: # 切换到导出页
+0430: window._switch_page(4)
+0431: QTimer.singleShot(1000, step_2_export_options)
+0432: else:
+0433: QTimer.singleShot(1000, wait_for_processed)
+0434: wait_for_processed()
+0435: def step_2_export_options():
+0436: print("Page 4: Export Options (Missing)")
+0437: app.processEvents()
+0438: # 设置导出目录为项目根目录下的 partycheck_output
+0439: out_dir = os.path.join(project_root, "partycheck_output")
+0440: os.makedirs(out_dir, exist_ok=True)
+0441: window.export_page.dir_input.setText(out_dir)
+0442: # 1. 截图显示下拉框选项
+0443: window.export_page.dim_combo.showPopup()
+0444: app.processEvents()
+0445: time.sleep(1)
+0446: screenshots_taken.append(capture_widget(window, "08_export_split_options.png"))
+0447: window.export_page.dim_combo.hidePopup()
+0448: # 2. 点击执行拆分
+0449: print("Executing split export...")
+0450: window.export_page._execute_split()
+0451: def wait_for_export():
+0452: if window.export_page.result_frame.isVisible():
+0453: print("Export completed.")
+0454: app.processEvents()
+0455: time.sleep(1)
+0456: screenshots_taken.append(capture_widget(window, "09_export_result_tree.png"))
+0457: QTimer.singleShot(500, finish)
+0458: else:
+0459: QTimer.singleShot(1000, wait_for_export)
+0460: wait_for_export()
+0461: def finish():
+0462: print("Missing screenshots automation finished.")
+0463: print(f"Total screenshots: {len(screenshots_taken)}")
+0464: app.quit()
+0465: QTimer.singleShot(1000, step_1_load_data)
+0466: sys.exit(app.exec())
+0467: if __name__ == "__main__":
+0468: run_automation()
+0469: // === 文件: generate_missing_screenshots.py 结束 ===
+0470: // === 文件: main.py 开始 ===
+0471: """
+0472: 党务智检（PartyCheck）— 党员发展备案表智能处理系统
+0473: 应用入口
+0474: P1: 基于 PySide6 的桌面 GUI 模式
+0475: """
+0476: import sys
+0477: import os
+0478: # 确保项目根目录在 sys.path 中
+0479: sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+0480: def main_gui():
+0481: """GUI 模式入口"""
+0482: from PySide6.QtWidgets import QApplication
+0483: from PySide6.QtCore import Qt
+0484: from ui.main_window import MainWindow
+0485: # 高 DPI 支持
+0486: os.environ["QT_ENABLE_HIGHDPI_SCALING"] = "1"
+0487: app = QApplication(sys.argv)
+0488: app.setApplicationName("PartyCheck")
+0489: app.setApplicationDisplayName("党务智检")
+0490: window = MainWindow()
+0491: window.show()
+0492: sys.exit(app.exec())
+0493: def main_cli():
+0494: """P0 命令行模式（保留向后兼容）"""
+0495: from app.import_service import ImportService
+0496: from app.validation_service import ValidationService
+0497: from app.export_service import ExportService
+0498: from infra.db.sqlite_client import SQLiteClient
+0499: db = SQLiteClient()
+0500: db.initialize()
+0501: print("党务智检（PartyCheck）已启动")
+0502: print("=" * 60)
+0503: if len(sys.argv) < 3:
+0504: print("用法: python main.py cli <Excel文件路径>")
+0505: return
+0506: file_path = sys.argv[2]
+0507: if not os.path.exists(file_path):
+0508: print(f"错误: 文件不存在 - {file_path}")
+0509: return
+0510: # 1. 导入
+0511: import_svc = ImportService()
+0512: result = import_svc.import_file(file_path)
+0513: if not result.success:
+0514: print(f"导入失败: {result.message}")
+0515: return
+0516: print(f"✓ 识别表格类型: {result.table_type}")
+0517: print(f"✓ 数据行数: {result.record_count}")
+0518: print()
+0519: # 2. 校验
+0520: validation_svc = ValidationService()
+0521: val_result = validation_svc.validate(result)
+0522: print(f"校验完成:")
+0523: print(f"  - 总人数: {val_result.total_count}")
+0524: print(f"  - 正常: {val_result.normal_count}")
+0525: print(f"  - 异常: {val_result.issue_count}")
+0526: print(f"  - 严重错误: {val_result.critical_count}")
+0527: print(f"  - 一般错误: {val_result.warning_count}")
+0528: print(f"  - 风险提示: {val_result.info_count}")
+0529: print()
+0530: # 3. 显示异常详情
+0531: if val_result.issues:
+0532: print("异常详情 (前 20 条):")
+0533: print("-" * 60)
+0534: for issue in val_result.issues[:20]:
+0535: print(f"  [{issue.severity}] 行{issue.row_index} {issue.person_name} "
+0536: f"- {issue.field_name}: {issue.message}")
+0537: if len(val_result.issues) > 20:
+0538: print(f"  ... 还有 {len(val_result.issues) - 20} 条异常")
+0539: print()
+0540: # 4. 导出
+0541: export_svc = ExportService()
+0542: out_dir = os.path.join(os.path.dirname(file_path), "partycheck_output")
+0543: export_result = export_svc.export_all(val_result, out_dir)
+0544: print(f"导出完成: {export_result.message}")
+0545: if __name__ == "__main__":
+0546: if len(sys.argv) > 1 and sys.argv[1] == "cli":
+0547: main_cli()
+0548: else:
+0549: main_gui()
+0550: // === 文件: main.py 结束 ===
+0551: // === 文件: screenshot_automation.py 开始 ===
+0552: import sys
+0553: import os
+0554: import time
+0555: from PySide6.QtWidgets import QApplication
+0556: from PySide6.QtCore import Qt, QTimer, QThread
+0557: from PySide6.QtGui import QPixmap
+0558: # 确保项目根目录在 sys.path 中
+0559: project_root = os.path.dirname(os.path.abspath(__file__))
+0560: sys.path.insert(0, project_root)
+0561: from ui.main_window import MainWindow
+0562: def capture_widget(widget, filename):
+0563: """捕捉并保存组件截图"""
+0564: pixmap = widget.grab()
+0565: os.makedirs("screenshots", exist_ok=True)
+0566: path = os.path.join("screenshots", filename)
+0567: pixmap.save(path, "PNG")
+0568: print(f"Saved screenshot: {path}")
+0569: return path
+0570: def run_automation():
+0571: app = QApplication(sys.argv)
+0572: app.setApplicationName("PartyCheckAutomation")
+0573: window = MainWindow()
+0574: window.show()
+0575: # 强制渲染
+0576: app.processEvents()
+0577: time.sleep(2)
+0578: screenshots_taken = []
+0579: def step_1_dashboard():
+0580: print("Page 0: Dashboard")
+0581: window._switch_page(0)
+0582: app.processEvents()
+0583: time.sleep(1)
+0584: screenshots_taken.append(capture_widget(window, "01_dashboard.png"))
+0585: QTimer.singleShot(500, step_2_import_empty)
+0586: def step_2_import_empty():
+0587: print("Page 1: Import Empty")
+0588: window._switch_page(1)
+0589: app.processEvents()
+0590: time.sleep(1)
+0591: screenshots_taken.append(capture_widget(window, "02_import_page_empty.png"))
+0592: QTimer.singleShot(500, step_3_load_file)
+0593: def step_3_load_file():
+0594: # 模拟加载文件
+0595: test_file = os.path.join(os.path.dirname(project_root), "学生入党积极分子备案表(校验）.xlsx")
+0596: if not os.path.exists(test_file):
+0597: print(f"Test file not found: {test_file}")
+0598: QTimer.singleShot(500, step_4_rules)
+0599: return
+0600: print(f"Loading test file: {test_file}")
+0601: window.import_page._on_files_selected([test_file])
+0602: # 等待处理完成
+0603: def check_processing():
+0604: if window.import_page.get_last_result() is not None:
+0605: print("Processing finished. Triggering view result...")
+0606: window.import_page._on_view_result()
+0607: app.processEvents()
+0608: time.sleep(2) # 等待页面切换
+0609: screenshots_taken.append(capture_widget(window, "03_validation_result.png"))
+0610: QTimer.singleShot(500, step_4_rules)
+0611: else:
+0612: print("Waiting for processing...")
+0613: QTimer.singleShot(1000, check_processing)
+0614: check_processing()
+0615: def step_4_rules():
+0616: print("Page 5: Rules")
+0617: window._switch_page(5)
+0618: app.processEvents()
+0619: time.sleep(1)
+0620: screenshots_taken.append(capture_widget(window, "04_rules_config.png"))
+0621: QTimer.singleShot(500, step_5_issues)
+0622: def step_5_issues():
+0623: print("Page 3: Issues")
+0624: window._switch_page(3)
+0625: app.processEvents()
+0626: time.sleep(1)
+0627: screenshots_taken.append(capture_widget(window, "05_issues_list.png"))
+0628: QTimer.singleShot(500, step_6_export)
+0629: def step_6_export():
+0630: print("Page 4: Export")
+0631: window._switch_page(4)
+0632: app.processEvents()
+0633: time.sleep(1)
+0634: screenshots_taken.append(capture_widget(window, "06_export_page.png"))
+0635: QTimer.singleShot(500, step_7_stats)
+0636: def step_7_stats():
+0637: print("Page 6: Stats")
+0638: window._switch_page(6)
+0639: app.processEvents()
+0640: time.sleep(1)
+0641: screenshots_taken.append(capture_widget(window, "07_stats_log.png"))
+0642: QTimer.singleShot(500, finish)
+0643: def finish():
+0644: print("Automation finished.")
+0645: print(f"Total screenshots: {len(screenshots_taken)}")
+0646: app.quit()
+0647: QTimer.singleShot(1000, step_1_dashboard)
+0648: sys.exit(app.exec())
+0649: if __name__ == "__main__":
+0650: run_automation()
+0651: // === 文件: screenshot_automation.py 结束 ===
+0652: // === 文件: screenshot_automation_benchmark.py 开始 ===
+0653: import sys
+0654: import os
+0655: import time
+0656: from PySide6.QtWidgets import QApplication
+0657: from PySide6.QtCore import Qt, QTimer, QThread
+0658: from PySide6.QtGui import QPixmap
+0659: # 确保项目根目录在 sys.path 中
+0660: project_root = os.path.dirname(os.path.abspath(__file__))
+0661: sys.path.insert(0, project_root)
+0662: from ui.main_window import MainWindow
+0663: def capture_widget(widget, filename):
+0664: """捕捉并保存组件截图"""
+0665: pixmap = widget.grab()
+0666: os.makedirs("screenshots_benchmark", exist_ok=True)
+0667: path = os.path.join("screenshots_benchmark", filename)
+0668: pixmap.save(path, "PNG")
+0669: print(f"Saved screenshot: {path}")
+0670: return path
+0671: def run_automation():
+0672: app = QApplication(sys.argv)
+0673: app.setApplicationName("PartyCheckAutomationBenchmark")
+0674: window = MainWindow()
+0675: window.show()
+0676: app.processEvents()
+0677: time.sleep(2)
+0678: screenshots_taken = []
+0679: # 2880 对应的大文件
+0680: benchmark_file = os.path.join(os.path.dirname(project_root), "实际数据", "2021年学生预备党员备案表（2880人）.xlsx")
+0681: start_time = None
+0682: end_time = None
+0683: def step_1_dashboard_initial():
+0684: print("Page 0: Dashboard Initial")
+0685: window._switch_page(0)
+0686: app.processEvents()
+0687: time.sleep(1)
+0688: screenshots_taken.append(capture_widget(window, "01_dashboard_initial.png"))
+0689: QTimer.singleShot(500, step_2_load_benchmark_file)
+0690: def step_2_load_benchmark_file():
+0691: nonlocal start_time
+0692: if not os.path.exists(benchmark_file):
+0693: print(f"Benchmark file not found: {benchmark_file}")
+0694: app.quit()
+0695: return
+0696: print(f"Loading benchmark file: {benchmark_file}")
+0697: window._switch_page(1)
+0698: app.processEvents()
+0699: start_time = time.time()
+0700: window.import_page._on_files_selected([benchmark_file])
+0701: def wait_for_processed():
+0702: nonlocal end_time
+0703: results = window.import_page.get_all_results()
+0704: if len(results) >= 1:
+0705: end_time = time.time()
+0706: duration = end_time - start_time
+0707: print(f"Benchmark finished. Total duration: {duration:.2f} seconds.")
+0708: # 记录时间到文本文件以后续读取
+0709: with open("benchmark_result.txt", "w") as f:
+0710: f.write(f"Total records: 2880\n")
+0711: f.write(f"Total time: {duration:.2f} seconds\n")
+0712: f.write(f"Avg time per record: {(duration/2880)*1000:.2f} ms\n")
+0713: app.processEvents()
+0714: time.sleep(1)
+0715: screenshots_taken.append(capture_widget(window, "02_import_completed_benchmark.png"))
+0716: # 切换到校验结果页
+0717: window.import_page._on_view_result()
+0718: QTimer.singleShot(2000, step_3_validation_benchmark)
+0719: else:
+0720: print(f"Waiting for processing...")
+0721: QTimer.singleShot(2000, wait_for_processed)
+0722: wait_for_processed()
+0723: def step_3_validation_benchmark():
+0724: print("Page 2: Validation Result (Benchmark)")
+0725: app.processEvents()
+0726: time.sleep(1)
+0727: screenshots_taken.append(capture_widget(window, "03_validation_result_benchmark.png"))
+0728: QTimer.singleShot(500, step_4_dashboard_final)
+0729: def step_4_dashboard_final():
+0730: print("Page 0: Dashboard Final (Benchmark Scale)")
+0731: window._switch_page(0)
+0732: app.processEvents()
+0733: window.dashboard_page.refresh()
+0734: time.sleep(2)
+0735: screenshots_taken.append(capture_widget(window, "04_dashboard_benchmark.png"))
+0736: QTimer.singleShot(500, step_5_stats)
+0737: def step_5_stats():
+0738: print("Page 6: Stats Log (Benchmark)")
+0739: window._switch_page(6)
+0740: app.processEvents()
+0741: time.sleep(1)
+0742: screenshots_taken.append(capture_widget(window, "05_stats_log_benchmark.png"))
+0743: QTimer.singleShot(500, finish)
+0744: def finish():
+0745: print("Benchmark automation finished.")
+0746: app.quit()
+0747: QTimer.singleShot(1000, step_1_dashboard_initial)
+0748: sys.exit(app.exec())
+0749: if __name__ == "__main__":
+0750: run_automation()
+0751: // === 文件: screenshot_automation_benchmark.py 结束 ===
+0752: // === 文件: screenshot_automation_rich.py 开始 ===
+0753: import sys
+0754: import os
+0755: import time
+0756: from PySide6.QtWidgets import QApplication
+0757: from PySide6.QtCore import Qt, QTimer, QThread
+0758: from PySide6.QtGui import QPixmap
+0759: # 确保项目根目录在 sys.path 中
+0760: project_root = os.path.dirname(os.path.abspath(__file__))
+0761: sys.path.insert(0, project_root)
+0762: from ui.main_window import MainWindow
+0763: def capture_widget(widget, filename):
+0764: """捕捉并保存组件截图"""
+0765: pixmap = widget.grab()
+0766: os.makedirs("screenshots_rich", exist_ok=True)
+0767: path = os.path.join("screenshots_rich", filename)
+0768: pixmap.save(path, "PNG")
+0769: print(f"Saved screenshot: {path}")
+0770: return path
+0771: def run_automation():
+0772: app = QApplication(sys.argv)
+0773: app.setApplicationName("PartyCheckAutomationRich")
+0774: window = MainWindow()
+0775: window.show()
+0776: app.processEvents()
+0777: time.sleep(2)
+0778: screenshots_taken = []
+0779: test_files = [
+0780: os.path.join(project_root, "test_data", "real_anonymized", "积极分子_上半年_50人.xlsx"),
+0781: os.path.join(project_root, "test_data", "real_anonymized", "发展对象_50人.xlsx"),
+0782: os.path.join(project_root, "test_data", "real_anonymized", "预备党员_2025_50人.xlsx"),
+0783: ]
+0784: def step_1_dashboard_initial():
+0785: print("Page 0: Dashboard Initial")
+0786: window._switch_page(0)
+0787: app.processEvents()
+0788: time.sleep(1)
+0789: screenshots_taken.append(capture_widget(window, "01_dashboard_initial.png"))
+0790: QTimer.singleShot(500, step_2_load_multiple_files)
+0791: def step_2_load_multiple_files():
+0792: print(f"Loading {len(test_files)} test files...")
+0793: window._switch_page(1)
+0794: app.processEvents()
+0795: # 模拟选中多个文件
+0796: window.import_page._on_files_selected(test_files)
+0797: def wait_for_all_processed():
+0798: results = window.import_page.get_all_results()
+0799: if len(results) == len(test_files):
+0800: print("All files processed.")
+0801: app.processEvents()
+0802: time.sleep(1)
+0803: screenshots_taken.append(capture_widget(window, "02_import_completed_rich.png"))
+0804: # 切换到校验结果页 (查看最后一个处理的)
+0805: window.import_page._on_view_result()
+0806: QTimer.singleShot(1000, step_3_validation_rich)
+0807: else:
+0808: print(f"Waiting for processing... ({len(results)}/{len(test_files)})")
+0809: QTimer.singleShot(2000, wait_for_all_processed)
+0810: wait_for_all_processed()
+0811: def step_3_validation_rich():
+0812: print("Page 2: Validation Result (Rich)")
+0813: app.processEvents()
+0814: time.sleep(1)
+0815: screenshots_taken.append(capture_widget(window, "03_validation_result_rich.png"))
+0816: QTimer.singleShot(500, step_4_issues_rich)
+0817: def step_4_issues_rich():
+0818: print("Page 3: Issues List (Rich)")
+0819: window._switch_page(3)
+0820: app.processEvents()
+0821: time.sleep(1)
+0822: screenshots_taken.append(capture_widget(window, "04_issues_list_rich.png"))
+0823: QTimer.singleShot(500, step_5_export_rich)
+0824: def step_5_export_rich():
+0825: print("Page 4: Export (Rich)")
+0826: window._switch_page(4)
+0827: app.processEvents()
+0828: time.sleep(1)
+0829: screenshots_taken.append(capture_widget(window, "05_export_page_rich.png"))
+0830: QTimer.singleShot(500, step_6_dashboard_final)
+0831: def step_6_dashboard_final():
+0832: print("Page 0: Dashboard Final (With Data)")
+0833: window._switch_page(0)
+0834: app.processEvents()
+0835: window.dashboard_page.refresh() # 确保刷新
+0836: time.sleep(2)
+0837: screenshots_taken.append(capture_widget(window, "06_dashboard_rich.png"))
+0838: QTimer.singleShot(500, step_7_stats_rich)
+0839: def step_7_stats_rich():
+0840: print("Page 6: Stats Log (Rich)")
+0841: window._switch_page(6)
+0842: app.processEvents()
+0843: time.sleep(1)
+0844: screenshots_taken.append(capture_widget(window, "07_stats_log_rich.png"))
+0845: QTimer.singleShot(500, finish)
+0846: def finish():
+0847: print("Rich automation finished.")
+0848: print(f"Total rich screenshots: {len(screenshots_taken)}")
+0849: app.quit()
+0850: QTimer.singleShot(1000, step_1_dashboard_initial)
+0851: sys.exit(app.exec())
+0852: if __name__ == "__main__":
+0853: run_automation()
+0854: // === 文件: screenshot_automation_rich.py 结束 ===
+0855: // === 文件: test_full_pipeline.py 开始 ===
+0856: """
+0857: 生成测试数据并运行全流程测试
+0858: """
+0859: import sys
+0860: import os
+0861: sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+0862: import openpyxl
+0863: from openpyxl.styles import Font, Alignment
+0864: from datetime import datetime
+0865: def create_test_activist_file(path):
+0866: """创建入党积极分子测试数据"""
+0867: wb = openpyxl.Workbook()
+0868: ws = wb.active
+0869: ws.title = "积极分子"
+0870: # 标题行
+0871: ws.merge_cells('A1:N1')
+0872: ws.cell(1, 1, "山东第一医科大学（山东省医学科学院）学生入党积极分子备案表")
+0873: # 第2行
+0874: ws.merge_cells('A2:N2')
+0875: ws.cell(2, 1, "党委盖章                 党委书记签字：              填表时间：")
+0876: # 表头
+0877: headers = ["序号", "姓名", "性别", "出生年月日", "民族", "籍贯",
+0878: "专业", "年级", "班级", "本科/硕士研究生/博士研究生",
+0879: "职务", "入党申请书时间(年月日)", "确定为入党积极分子时间(年月日)", "党校培训成绩"]
+0880: for i, h in enumerate(headers, 1):
+0881: ws.cell(3, i, h)
+0882: # 示例行
+0883: ws.cell(4, 1, "示例")
+0884: ws.cell(4, 2, "张三丰")
+0885: # 测试数据 (从第5行开始)
+0886: test_data = [
+0887: [1, "王明", "男", datetime(2000, 5, 15), "汉", "山东济南", "临床医学", "2019", "1班", "本科", "班长",
+0888: datetime(2018, 10, 8), datetime(2019, 5, 10), 85],
+0889: [2, "李华", "女", datetime(2001, 8, 20), "汉", "山东青岛", "护理学", "2020", "2班", "本科", "",
+0890: datetime(2020, 9, 15), datetime(2020, 10, 20), 90],  # 申请到积极分子只有1个月
+0891: [3, "张伟", "男", datetime(2003, 11, 5), "回", "安徽合肥", "药学", "2021", "1班", "本科", "学习委员",
+0892: datetime(2021, 3, 1), datetime(2021, 6, 15), 78],
+0893: [4, " 赵六 ", "男", datetime(2002, 2, 14), "汉", "河北石家庄", "预防医学", "2020", "3班", "本科", "",
+0894: datetime(2017, 9, 1), datetime(2018, 5, 20), 82],  # 16岁递交申请
+0895: [5, "周芳", "女", None, "汉", "江苏南京", "中医学", "2019", "2班", "本科", "",
+0896: datetime(2019, 10, 1), datetime(2020, 6, 1), "优秀"],  # 出生日期缺失，成绩非数字
+0897: [6, "吴强", "男", datetime(2001, 7, 8), "苗", "贵州贵阳", "口腔医学", "2020", "1班", "硕士研究生", "",
+0898: None, datetime(2021, 4, 10), 88],  # 入党申请书时间缺失
+0899: [7, "陈静", "女", datetime(2000, 12, 25), "汉", "山东烟台", "影像学", "2019", "3班", "本科", "团支书",
+0900: datetime(2019, 11, 20), datetime(2020, 8, 15), 92],
+0901: [8, "刘洋", "男", datetime(2001, 3, 1), "满", "辽宁沈阳", "检验医学", "2020", "2班", "本科", "",
+0902: datetime(2020, 10, 10), datetime(2021, 5, 20), 75],
+0903: ]
+0904: for row_idx, row_data in enumerate(test_data, 5):
+0905: for col_idx, val in enumerate(row_data, 1):
+0906: ws.cell(row_idx, col_idx, val)
+0907: wb.save(path)
+0908: wb.close()
+0909: print(f"已创建: {path} ({len(test_data)} 条测试数据)")
+0910: def create_test_probationary_file(path):
+0911: """创建预备党员测试数据"""
+0912: wb = openpyxl.Workbook()
+0913: ws = wb.active
+0914: ws.title = "预备党员"
+0915: ws.merge_cells('A1:O1')
+0916: ws.cell(1, 1, "山东第一医科大学（山东省医学科学院）学生预备党员备案表")
+0917: ws.merge_cells('A2:O2')
+0918: ws.cell(2, 1, "党委(党总支)盖章                 党委(党总支)书记签字：")
+0919: headers = ["序号", "姓名", "性别", "籍贯", "民族", "学历", "身份证号",
+0920: "所属党支部", "入党申请书时间（年月日）", "确定为入党积极分子时间（年月日）",
+0921: "确定为发展对象时间（年月日）", "入党时间（年月日）",
+0922: "入党志愿书编号", "手机号码", "备注"]
+0923: for i, h in enumerate(headers, 1):
+0924: ws.cell(3, i, h)
+0925: ws.cell(4, 1, "示例")
+0926: test_data = [
+0927: [1, "王明", "男", "山东济南", "汉", "高中", "370102200005150018",
+0928: "临床医学第一党支部", datetime(2018, 10, 8), datetime(2019, 5, 10),
+0929: datetime(2020, 6, 1), datetime(2020, 12, 15), "2020-SD-0001234", "13800138001", ""],
+0930: [2, "李华", "女", "山东青岛", "汉", "高中", "370202200108200025",
+0931: "护理学党支部", datetime(2019, 9, 15), datetime(2020, 4, 20),
+0932: datetime(2020, 10, 1), datetime(2020, 11, 15), "2020-SD-0001235", "13900139002", ""],  # 发展对象到入党不足2个月
+0933: [3, "张伟", "男", "安徽合肥", "回", "高中", "340100200311050011",
+0934: "药学党支部", datetime(2021, 3, 1), datetime(2021, 9, 15),
+0935: datetime(2022, 1, 1), datetime(2022, 4, 1), "2022-SD-0002345", "15000150003", ""],  # 积极分子到发展对象不足1年 (6个月)
+0936: [4, "赵六", "男", "河北石家庄", "汉", "高中", "13010220020214001X",
+0937: "预防医学党支部", datetime(2020, 9, 1), datetime(2021, 5, 20),
+0938: datetime(2022, 6, 1), datetime(2022, 10, 15), "2022-SD-0003456", "18600186004", ""],
+0939: [5, "周芳", "女", "江苏南京", "汉", "高中", "32010220001225001",
+0940: "中医学党支部", datetime(2019, 10, 1), datetime(2020, 6, 1),
+0941: datetime(2021, 7, 1), datetime(2021, 12, 20), "2021-SD-0004567", "13700137005", ""],  # 身份证只有17位
+0942: ]
+0943: for row_idx, row_data in enumerate(test_data, 5):
+0944: for col_idx, val in enumerate(row_data, 1):
+0945: ws.cell(row_idx, col_idx, val)
+0946: wb.save(path)
+0947: wb.close()
+0948: print(f"已创建: {path} ({len(test_data)} 条测试数据)")
+0949: # 创建测试数据目录
+0950: test_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_data")
+0951: os.makedirs(test_dir, exist_ok=True)
+0952: activist_path = os.path.join(test_dir, "测试_入党积极分子备案表.xlsx")
+0953: probationary_path = os.path.join(test_dir, "测试_预备党员备案表.xlsx")
+0954: create_test_activist_file(activist_path)
+0955: create_test_probationary_file(probationary_path)
+0956: # 运行全流程测试
+0957: print("\n" + "=" * 60)
+0958: print("全流程测试")
+0959: print("=" * 60)
+0960: from app.import_service import ImportService
+0961: from app.validation_service import ValidationService
+0962: from app.export_service import ExportService
+0963: from app.stats_service import StatsService
+0964: from infra.db.sqlite_client import SQLiteClient
+0965: db = SQLiteClient()
+0966: db.initialize()
+0967: for test_file in [activist_path, probationary_path]:
+0968: print(f"\n{'─' * 60}")
+0969: print(f"测试文件: {os.path.basename(test_file)}")
+0970: print(f"{'─' * 60}")
+0971: # 1. 导入
+0972: import_svc = ImportService()
+0973: import_result = import_svc.import_file(test_file)
+0974: print(f"✓ 导入成功: {import_result.table_type_name}")
+0975: print(f"  数据行数: {import_result.record_count}")
+0976: if not import_result.success:
+0977: print(f"✗ 导入失败: {import_result.message}")
+0978: continue
+0979: # 2. 校验
+0980: val_svc = ValidationService()
+0981: val_result = val_svc.validate(import_result)
+0982: print(f"✓ 校验完成:")
+0983: print(f"  总人数: {val_result.total_count}")
+0984: print(f"  正常: {val_result.normal_count}")
+0985: print(f"  异常: {val_result.issue_count}")
+0986: print(f"  严重错误: {val_result.critical_count}")
+0987: print(f"  一般错误: {val_result.warning_count}")
+0988: print(f"  风险提示: {val_result.info_count}")
+0989: print(f"  规范化修正: {val_result.normalization_fixes}")
+0990: # 3. 异常详情
+0991: if val_result.issues:
+0992: print(f"\n  异常详情:")
+0993: for issue in val_result.issues:
+0994: print(f"    [{issue.severity}] 行{issue.row_index} {issue.person_name} "
+0995: f"- {issue.field_name}: {issue.message}")
+0996: # 4. 导出
+0997: export_svc = ExportService()
+0998: out_dir = os.path.join(test_dir, "output", os.path.splitext(os.path.basename(test_file))[0])
+0999: export_result = export_svc.export_all(val_result, out_dir)
+1000: print(f"\n✓ 导出:")
+1001: for f in export_result.files:
+1002: print(f"    → {os.path.basename(f)}")
+1003: # 5. 拆分导出
+1004: split_result = export_svc.export_split(val_result, out_dir, dimension="class")
+1005: print(f"✓ 拆分导出: {split_result.message}")
+1006: # 6. 记录统计
+1007: stats_svc = StatsService(db)
+1008: stats_svc.record_task(
+1009: file_name=os.path.basename(test_file),
+1010: table_type=val_result.table_type,
+1011: table_type_name=val_result.table_type_name,
+1012: record_count=val_result.total_count,
+1013: issue_count=val_result.issue_count,
+1014: critical_count=val_result.critical_count,
+1015: warning_count=val_result.warning_count,
+1016: info_count=val_result.info_count,
+1017: normalization_fixes=val_result.normalization_fixes,
+1018: export_count=len(export_result.files),
+1019: duration_ms=val_result.duration_ms,
+1020: )
+1021: print(f"\n{'=' * 60}")
+1022: print("统计数据:")
+1023: stats_svc = StatsService(db)
+1024: dashboard = stats_svc.get_dashboard_data()
+1025: print(f"  今日: {dashboard['today']}")
+1026: print(f"  累计: {dashboard['total']}")
+1027: print(f"\n全流程测试完成！ ✅")
+1028: // === 文件: test_full_pipeline.py 结束 ===
+1029: // === 文件: app\export_service.py 开始 ===
+1030: """
+1031: export_service.py — 导出服务
+1032: 导出问题清单 / 规范化表 / 带标记表 / 拆分子表。
+1033: """
+1034: import os
+1035: from typing import Optional, List
+1036: from dataclasses import dataclass, field
+1037: from datetime import date
+1038: from app.validation_service import ValidationResult
+1039: from core.splitter import split_by_college, split_by_class, split_by_branch
+1040: from infra.excel.writer import write_data_to_excel
+1041: from infra.excel.marker import write_marked_excel
+1042: from infra.excel.exporter import export_split_tables
+1043: from infra.logger import logger
+1044: @dataclass
+1045: class ExportResult:
+1046: """导出结果"""
+1047: success: bool = True
+1048: files: List[str] = field(default_factory=list)
+1049: message: str = ""
+1050: class ExportService:
+1051: """导出服务"""
+1052: def export_all(self, val_result: ValidationResult, output_dir: str) -> ExportResult:
+1053: """
+1054: 导出所有结果。
+1055: Args:
+1056: val_result: 校验结果
+1057: output_dir: 输出目录
+1058: Returns:
+1059: ExportResult
+1060: """
+1061: result = ExportResult()
+1062: os.makedirs(output_dir, exist_ok=True)
+1063: today = date.today().strftime("%Y-%m-%d")
+1064: logger.info(f"开始导出到: {output_dir}")
+1065: # 过滤掉内部字段
+1066: def clean_row(row):
+1067: return {k: v for k, v in row.items() if not k.startswith("_")}
+1068: clean_data = [clean_row(r) for r in val_result.normalized_data]
+1069: # 1. 导出规范化后的数据
+1070: norm_file = os.path.join(output_dir, f"规范化数据_{val_result.table_type_name}_{today}.xlsx")
+1071: if write_data_to_excel(clean_data, norm_file, title=val_result.table_type_name):
+1072: result.files.append(norm_file)
+1073: logger.info(f"已导出规范化数据: {norm_file}")
+1074: # 2. 导出带异常标记的数据
+1075: marked_file = os.path.join(output_dir, f"校验结果_{val_result.table_type_name}_{today}.xlsx")
+1076: if write_marked_excel(clean_data, val_result.issues, marked_file, title=val_result.table_type_name):
+1077: result.files.append(marked_file)
+1078: logger.info(f"已导出校验结果: {marked_file}")
+1079: # 3. 导出问题清单
+1080: if val_result.issue_collection and val_result.issue_collection.total > 0:
+1081: issue_data = val_result.issue_collection.to_issue_list_data()
+1082: issue_file = os.path.join(output_dir, f"问题清单_{val_result.table_type_name}_{today}.xlsx")
+1083: issue_columns = ["行号", "姓名", "所属学院/班级", "表格类型",
+1084: "异常字段", "原始值", "异常级别", "异常原因", "修改建议", "规则依据"]
+1085: if write_data_to_excel(issue_data, issue_file, title="问题清单", columns=issue_columns):
+1086: result.files.append(issue_file)
+1087: logger.info(f"已导出问题清单: {issue_file}")
+1088: result.message = f"已导出 {len(result.files)} 个文件到 {output_dir}"
+1089: logger.info(result.message)
+1090: return result
+1091: def export_split(
+1092: self,
+1093: val_result: ValidationResult,
+1094: output_dir: str,
+1095: dimension: str = "college",
+1096: ) -> ExportResult:
+1097: """
+1098: 按维度拆分并导出。
+1099: Args:
+1100: val_result: 校验结果
+1101: output_dir: 输出目录
+1102: dimension: 拆分维度 (college / class / branch)
+1103: Returns:
+1104: ExportResult
+1105: """
+1106: result = ExportResult()
+1107: # 过滤内部字段
+1108: clean_data = [{k: v for k, v in r.items() if not k.startswith("_")}
+1109: for r in val_result.normalized_data]
+1110: # 拆分
+1111: if dimension == "college":
+1112: split_result = split_by_college(clean_data)
+1113: elif dimension == "class":
+1114: split_result = split_by_class(clean_data)
+1115: elif dimension == "branch":
+1116: split_result = split_by_branch(clean_data)
+1117: else:
+1118: result.success = False
+1119: result.message = f"不支持的拆分维度: {dimension}"
+1120: return result
+1121: logger.info(f"按{split_result.dimension}拆分为 {split_result.group_count} 组")
+1122: # 导出
+1123: split_dir = os.path.join(output_dir, f"拆分导出_{split_result.dimension}")
+1124: export_result = export_split_tables(
+1125: split_result.groups,
+1126: split_dir,
+1127: table_type_name=val_result.table_type_name,
+1128: dimension_name=split_result.dimension,
+1129: )
+1130: result.files = export_result.files_created
+1131: result.success = export_result.success
+1132: result.message = export_result.message
+1133: return result
+1134: // === 文件: app\export_service.py 结束 ===
+1135: // === 文件: app\import_service.py 开始 ===
+1136: """
+1137: import_service.py — 导入服务
+1138: 接收文件路径 → 调用模板识别 → 读取 Excel → 返回结构化数据。
+1139: """
+1140: import os
+1141: import shutil
+1142: from datetime import datetime
+1143: from typing import Optional, List, Dict, Any
+1144: from dataclasses import dataclass, field
+1145: from infra.excel.reader import auto_detect_and_read
+1146: from core.template_detector import detect_template, DetectionResult
+1147: from core.field_mapper import map_headers
+1148: from infra.logger import logger
+1149: @dataclass
+1150: class ImportResult:
+1151: """导入结果"""
+1152: success: bool = False
+1153: file_path: str = ""
+1154: file_name: str = ""
+1155: table_type: str = ""  # activist / development / probationary
+1156: table_type_name: str = ""  # 中文名
+1157: record_count: int = 0
+1158: data: List[Dict[str, Any]] = field(default_factory=list)
+1159: headers: List[str] = field(default_factory=list)
+1160: detection: Optional[DetectionResult] = None
+1161: message: str = ""
+1162: class ImportService:
+1163: """导入服务"""
+1164: def import_file(self, file_path: str) -> ImportResult:
+1165: """
+1166: 导入单个 Excel 文件。
+1167: Args:
+1168: file_path: Excel 文件路径
+1169: Returns:
+1170: ImportResult
+1171: """
+1172: result = ImportResult(file_path=file_path)
+1173: result.file_name = os.path.basename(file_path)
+1174: logger.info(f"开始导入文件: {result.file_name}")
+1175: # 0. 自动备份原始文件
+1176: try:
+1177: self._backup_file(file_path)
+1178: except Exception as e:
+1179: logger.warning(f"备份失败（不影响导入）: {e}")
+1180: # 1. 读取 Excel
+1181: try:
+1182: read_result = auto_detect_and_read(file_path)
+1183: except PermissionError:
+1184: result.message = f"文件已被其他程序占用，请关闭后重试: {result.file_name}"
+1185: logger.error(result.message)
+1186: return result
+1187: except UnicodeDecodeError:
+1188: result.message = f"文件编码异常，请确认是否为标准 Excel 文件: {result.file_name}"
+1189: logger.error(result.message)
+1190: return result
+1191: except Exception as e:
+1192: result.message = f"文件读取失败: {str(e)}"
+1193: logger.error(result.message)
+1194: return result
+1195: if not read_result.success:
+1196: result.message = read_result.message
+1197: logger.error(f"读取失败: {read_result.message}")
+1198: return result
+1199: logger.info(f"读取成功: {len(read_result.data)} 行, 表头: {[h for h in read_result.headers if h]}")
+1200: # 2. 字段映射
+1201: mapped_headers, mapping_log, _ = map_headers(read_result.headers)
+1202: if mapping_log:
+1203: logger.info(f"字段映射: {mapping_log}")
+1204: # 对数据也做字段映射
+1205: mapped_data = []
+1206: for row in read_result.data:
+1207: new_row = {}
+1208: for k, v in row.items():
+1209: mapped_key = mapping_log.get(k, k) if k else k
+1210: new_row[mapped_key] = v
+1211: mapped_data.append(new_row)
+1212: # 3. 模板识别
+1213: detection = detect_template(
+1214: read_result.title_text,
+1215: mapped_headers,
+1216: read_result.sub_headers
+1217: )
+1218: result.detection = detection
+1219: if not detection.table_type:
+1220: result.message = detection.message
+1221: logger.warning(f"模板识别失败: {detection.message}")
+1222: return result
+1223: result.table_type = detection.table_type
+1224: result.table_type_name = detection.table_name
+1225: result.headers = mapped_headers
+1226: result.data = mapped_data
+1227: result.record_count = len(mapped_data)
+1228: result.success = True
+1229: result.message = detection.message
+1230: logger.info(f"识别结果: {detection.table_name} (置信度: {detection.confidence:.0%})")
+1231: logger.info(f"匹配字段: {len(detection.matched_fields)}, "
+1232: f"缺失字段: {len(detection.missing_fields)}, "
+1233: f"多余字段: {len(detection.extra_fields)}")
+1234: return result
+1235: @staticmethod
+1236: def _backup_file(file_path: str):
+1237: """自动备份原始文件"""
+1238: backup_dir = os.path.join(
+1239: os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+1240: "data", "backups"
+1241: )
+1242: os.makedirs(backup_dir, exist_ok=True)
+1243: filename = os.path.basename(file_path)
+1244: name, ext = os.path.splitext(filename)
+1245: timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+1246: backup_name = f"{name}_{timestamp}{ext}"
+1247: backup_path = os.path.join(backup_dir, backup_name)
+1248: shutil.copy2(file_path, backup_path)
+1249: logger.info(f"已备份: {backup_path}")
+1250: // === 文件: app\import_service.py 结束 ===
+1251: // === 文件: app\rule_config_service.py 开始 ===
+1252: """
+1253: rule_config_service.py — 规则配置服务
+1254: 提供规则的增删改查接口。
+1255: """
+1256: import json
+1257: import os
+1258: from typing import List, Dict, Optional
+1259: from infra.db.sqlite_client import SQLiteClient
+1260: from infra.db.rules_repository import RulesRepository
+1261: CONFIG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "infra", "config")
+1262: class RuleConfigService:
+1263: """规则配置服务"""
+1264: def __init__(self, db_client: Optional[SQLiteClient] = None):
+1265: self.db = db_client or SQLiteClient()
+1266: self.repo = RulesRepository(self.db)
+1267: def init_default_rules(self):
+1268: """从 JSON 配置初始化默认规则到数据库"""
+1269: config_path = os.path.join(CONFIG_DIR, "rules.json")
+1270: with open(config_path, "r", encoding="utf-8") as f:
+1271: rules_data = json.load(f)
+1272: for rule in rules_data:
+1273: self.repo.upsert_rule(rule)
+1274: def get_all_rules(self) -> List[Dict]:
+1275: """获取所有规则"""
+1276: return self.repo.get_all_rules()
+1277: def get_rules_by_type(self, table_type: str) -> List[Dict]:
+1278: """获取指定类型的规则"""
+1279: return self.repo.get_rules_by_type(table_type)
+1280: def update_rule(self, rule_data: Dict) -> int:
+1281: """更新规则"""
+1282: return self.repo.upsert_rule(rule_data)
+1283: def toggle_rule(self, rule_code: str, enabled: bool):
+1284: """启用/禁用规则"""
+1285: self.repo.toggle_rule(rule_code, enabled)
+1286: def reset_to_defaults(self):
+1287: """重置为默认规则"""
+1288: self.init_default_rules()
+1289: // === 文件: app\rule_config_service.py 结束 ===
+1290: // === 文件: app\stats_service.py 开始 ===
+1291: """
+1292: stats_service.py — 统计服务
+1293: 提供累计统计、趋势数据等。
+1294: """
+1295: from typing import Dict, List, Optional
+1296: from infra.db.sqlite_client import SQLiteClient
+1297: from infra.db.log_repository import LogRepository
+1298: from infra.db.stats_repository import StatsRepository
+1299: class StatsService:
+1300: """统计服务"""
+1301: def __init__(self, db_client: Optional[SQLiteClient] = None):
+1302: self.db = db_client or SQLiteClient()
+1303: self.log_repo = LogRepository(self.db)
+1304: self.stats_repo = StatsRepository(self.db)
+1305: def record_task(
+1306: self,
+1307: file_name: str,
+1308: table_type: str = "",
+1309: table_type_name: str = "",
+1310: record_count: int = 0,
+1311: issue_count: int = 0,
+1312: critical_count: int = 0,
+1313: warning_count: int = 0,
+1314: info_count: int = 0,
+1315: normalization_fixes: int = 0,
+1316: export_count: int = 0,
+1317: duration_ms: int = 0,
+1318: ):
+1319: """记录一次处理任务"""
+1320: self.log_repo.save_task_log(
+1321: file_name=file_name,
+1322: table_type=table_type,
+1323: table_type_name=table_type_name,
+1324: record_count=record_count,
+1325: issue_count=issue_count,
+1326: critical_count=critical_count,
+1327: warning_count=warning_count,
+1328: info_count=info_count,
+1329: normalization_fixes=normalization_fixes,
+1330: export_count=export_count,
+1331: duration_ms=duration_ms,
+1332: )
+1333: self.stats_repo.update_daily_stats(
+1334: processed_count=record_count,
+1335: issue_count=issue_count,
+1336: export_count=export_count,
+1337: )
+1338: def get_dashboard_data(self) -> Dict:
+1339: """获取仪表盘数据"""
+1340: today = self.log_repo.get_today_stats()
+1341: total = self.log_repo.get_total_stats()
+1342: recent_logs = self.log_repo.get_recent_logs(10)
+1343: daily_trend = self.stats_repo.get_daily_stats(30)
+1344: table_type_dist = self.log_repo.get_table_type_distribution()
+1345: return {
+1346: "today": today,
+1347: "total": total,
+1348: "recent_logs": recent_logs,
+1349: "daily_trend": daily_trend,
+1350: "table_type_dist": table_type_dist,
+1351: }
+1352: // === 文件: app\stats_service.py 结束 ===
+1353: // === 文件: app\validation_service.py 开始 ===
+1354: """
+1355: validation_service.py — 校验服务
+1356: 调用规范化 → 规则校验 → 异常汇总 → 返回完整校验结果。
+1357: """
+1358: import time
+1359: from typing import List, Dict, Any, Optional
+1360: from dataclasses import dataclass, field
+1361: from core.normalizer import normalize_data, NormalizationResult
+1362: from core.rule_engine import run_validation
+1363: from core.issue_builder import IssueCollection, Issue
+1364: from core.metrics import calculate_metrics, ValidationMetrics
+1365: from app.import_service import ImportResult
+1366: from infra.logger import logger
+1367: @dataclass
+1368: class ValidationResult:
+1369: """校验结果"""
+1370: success: bool = True
+1371: table_type: str = ""
+1372: table_type_name: str = ""
+1373: file_name: str = ""
+1374: # 数据
+1375: original_data: List[Dict[str, Any]] = field(default_factory=list)
+1376: normalized_data: List[Dict[str, Any]] = field(default_factory=list)
+1377: headers: List[str] = field(default_factory=list)
+1378: # 异常
+1379: issues: List[Issue] = field(default_factory=list)
+1380: issue_collection: Optional[IssueCollection] = None
+1381: # 统计
+1382: total_count: int = 0
+1383: normal_count: int = 0
+1384: issue_count: int = 0
+1385: critical_count: int = 0
+1386: warning_count: int = 0
+1387: info_count: int = 0
+1388: normalization_fixes: int = 0
+1389: metrics: Optional[ValidationMetrics] = None
+1390: # 性能
+1391: duration_ms: int = 0
+1392: message: str = ""
+1393: class ValidationService:
+1394: """校验服务"""
+1395: def validate(self, import_result: ImportResult) -> ValidationResult:
+1396: """
+1397: 对导入结果执行完整校验流程。
+1398: Args:
+1399: import_result: 导入结果
+1400: Returns:
+1401: ValidationResult
+1402: """
+1403: start_time = time.time()
+1404: result = ValidationResult(
+1405: table_type=import_result.table_type,
+1406: table_type_name=import_result.table_type_name,
+1407: file_name=import_result.file_name,
+1408: original_data=import_result.data,
+1409: headers=import_result.headers,
+1410: )
+1411: logger.info(f"开始校验: {import_result.table_type_name}, {len(import_result.data)} 条数据")
+1412: # 1. 规范化
+1413: norm_result = normalize_data(import_result.data)
+1414: result.normalized_data = norm_result.data
+1415: result.normalization_fixes = norm_result.field_fix_count
+1416: logger.info(f"规范化完成: 修正 {norm_result.field_fix_count} 个字段")
+1417: # 2. 规则校验
+1418: issue_collection = run_validation(
+1419: import_result.table_type,
+1420: norm_result.data,
+1421: import_result.table_type_name,
+1422: )
+1423: result.issue_collection = issue_collection
+1424: result.issues = issue_collection.issues
+1425: logger.info(f"规则校验完成: 发现 {len(issue_collection.issues)} 条异常")
+1426: # 3. 统计
+1427: metrics = calculate_metrics(
+1428: len(import_result.data),
+1429: issue_collection,
+1430: norm_result.field_fix_count,
+1431: )
+1432: result.metrics = metrics
+1433: result.total_count = metrics.total_count
+1434: result.normal_count = metrics.normal_count
+1435: result.issue_count = metrics.issue_count
+1436: result.critical_count = metrics.critical_count
+1437: result.warning_count = metrics.warning_count
+1438: result.info_count = metrics.info_count
+1439: # 4. 耗时
+1440: elapsed = (time.time() - start_time) * 1000
+1441: result.duration_ms = int(elapsed)
+1442: result.message = f"校验完成，共处理 {result.total_count} 条，发现 {result.issue_count} 条异常"
+1443: logger.info(f"校验耗时: {result.duration_ms}ms")
+1444: return result
+1445: // === 文件: app\validation_service.py 结束 ===
+1446: // === 文件: app\__init__.py 开始 ===
+1447: # app — 应用服务层
+1448: // === 文件: app\__init__.py 结束 ===
+1449: // === 文件: core\date_utils.py 开始 ===
+1450: """
+1451: date_utils.py — 日期工具模块
+1452: 提供日期解析、格式化、比较和间隔计算功能。
+1453: 支持 10+ 种常见日期写法的识别和统一。
+1454: """
+1455: import re
+1456: from datetime import datetime, date, timedelta
+1457: from typing import Optional, Union
+1458: # 支持的日期格式列表（按优先级排序）
+1459: DATE_FORMATS = [
+1460: "%Y-%m-%d",
+1461: "%Y/%m/%d",
+1462: "%Y.%m.%d",
+1463: "%Y年%m月%d日",
+1464: "%Y-%m-%d %H:%M:%S",
+1465: "%Y/%m/%d %H:%M:%S",
+1466: "%Y.%m.%d %H:%M:%S",
+1467: "%Y%m%d",
+1468: "%y-%m-%d",
+1469: "%y/%m/%d",
+1470: "%y.%m.%d",
+1471: ]
+1472: def parse_date(value) -> Optional[date]:
+1473: """
+1474: 将各种格式的日期值解析为 date 对象。
+1475: 支持:
+1476: - datetime 对象
+1477: - date 对象
+1478: - 字符串（多种格式）
+1479: - 数字时间戳
+1480: Returns:
+1481: date 对象，解析失败返回 None
+1482: """
+1483: if value is None:
+1484: return None
+1485: # 已经是 datetime 或 date
+1486: if isinstance(value, datetime):
+1487: return value.date()
+1488: if isinstance(value, date):
+1489: return value
+1490: # 转字符串并清洗
+1491: text = str(value).strip()
+1492: if not text:
+1493: return None
+1494: # 去除多余空格
+1495: text = re.sub(r'\s+', ' ', text)
+1496: # 去除日期分隔符周围的空格: "2023 / 10 / 24" -> "2023/10/24"
+1497: text = re.sub(r'\s*/\s*', '/', text)
+1498: text = re.sub(r'\s*-\s*', '-', text)
+1499: text = re.sub(r'\s*\.\s*', '.', text)
+1500: # 尝试各种格式解析
+1501: for fmt in DATE_FORMATS:
+1502: try:
+1503: return datetime.strptime(text, fmt).date()
+1504: except ValueError:
+1505: continue
+1506: # 尝试纯数字日期: "20231024"
+1507: if re.match(r'^\d{8}$', text):
+1508: try:
+1509: return datetime.strptime(text, "%Y%m%d").date()
+1510: except ValueError:
+1511: pass
+1512: # 尝试 6 位数字: "231024" -> 2023-10-24
+1513: if re.match(r'^\d{6}$', text):
+1514: try:
+1515: return datetime.strptime(text, "%y%m%d").date()
+1516: except ValueError:
+1517: pass
+1518: return None
+1519: def format_date(d: Optional[date], fmt: str = "%Y-%m-%d") -> str:
+1520: """将 date 对象格式化为标准字符串"""
+1521: if d is None:
+1522: return ""
+1523: return d.strftime(fmt)
+1524: def date_diff_days(start: Optional[date], end: Optional[date]) -> Optional[int]:
+1525: """计算两个日期之间的天数差"""
+1526: if start is None or end is None:
+1527: return None
+1528: return (end - start).days
+1529: def date_diff_months(start: Optional[date], end: Optional[date]) -> Optional[int]:
+1530: """计算两个日期之间的月数差（粗略计算）"""
+1531: if start is None or end is None:
+1532: return None
+1533: return (end.year - start.year) * 12 + (end.month - start.month)
+1534: def date_diff_years(start: Optional[date], end: Optional[date]) -> Optional[float]:
+1535: """计算两个日期之间的年数差"""
+1536: if start is None or end is None:
+1537: return None
+1538: days = (end - start).days
+1539: return days / 365.25
+1540: def calculate_age(birth_date: Optional[date], reference_date: Optional[date] = None) -> Optional[int]:
+1541: """
+1542: 计算年龄（周岁）。
+1543: Args:
+1544: birth_date: 出生日期
+1545: reference_date: 参考日期（默认为今天）
+1546: Returns:
+1547: 周岁年龄
+1548: """
+1549: if birth_date is None:
+1550: return None
+1551: if reference_date is None:
+1552: reference_date = date.today()
+1553: age = reference_date.year - birth_date.year
+1554: # 如果还没到生日，减一岁
+1555: if (reference_date.month, reference_date.day) < (birth_date.month, birth_date.day):
+1556: age -= 1
+1557: return age
+1558: def is_at_least_n_years(start: Optional[date], end: Optional[date], n: float) -> Optional[bool]:
+1559: """判断 start 到 end 是否至少满 n 年"""
+1560: if start is None or end is None:
+1561: return None
+1562: diff = date_diff_years(start, end)
+1563: return diff >= n
+1564: def is_at_least_n_months(start: Optional[date], end: Optional[date], n: int) -> Optional[bool]:
+1565: """判断 start 到 end 是否至少满 n 个月"""
+1566: if start is None or end is None:
+1567: return None
+1568: diff = date_diff_months(start, end)
+1569: return diff >= n
+1570: def is_within_n_months(start: Optional[date], end: Optional[date], n: int) -> Optional[bool]:
+1571: """判断 start 到 end 是否在 n 个月以内"""
+1572: if start is None or end is None:
+1573: return None
+1574: diff = date_diff_months(start, end)
+1575: return 0 <= diff <= n
+1576: def is_within_n_days(start: Optional[date], end: Optional[date], n: int) -> Optional[bool]:
+1577: """判断 start 到 end 是否在 n 天以内"""
+1578: if start is None or end is None:
+1579: return None
+1580: diff = date_diff_days(start, end)
+1581: return 0 <= diff <= n
+1582: // === 文件: core\date_utils.py 结束 ===
+1583: // === 文件: core\field_mapper.py 开始 ===
+1584: """
+1585: field_mapper.py — 字段映射模块
+1586: 将常见的非标准列名映射为标准字段名。
+1587: 支持从配置文件加载别名映射。
+1588: """
+1589: import json
+1590: import os
+1591: from typing import Dict, List, Tuple, Optional
+1592: CONFIG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "infra", "config")
+1593: def load_aliases() -> Dict[str, str]:
+1594: """加载字段别名映射"""
+1595: config_path = os.path.join(CONFIG_DIR, "field_aliases.json")
+1596: with open(config_path, "r", encoding="utf-8") as f:
+1597: data = json.load(f)
+1598: return data.get("field_aliases", {})
+1599: def map_field_name(field_name: str, aliases: Optional[Dict[str, str]] = None) -> str:
+1600: """
+1601: 将字段名映射为标准名。
+1602: Args:
+1603: field_name: 原始字段名
+1604: aliases: 别名映射字典（不传则从文件加载）
+1605: Returns:
+1606: 标准字段名
+1607: """
+1608: if not field_name:
+1609: return field_name
+1610: field_name = str(field_name).strip()
+1611: if aliases is None:
+1612: aliases = load_aliases()
+1613: # 精确匹配
+1614: if field_name in aliases:
+1615: return aliases[field_name]
+1616: # 去掉括号差异后匹配（全角→半角）
+1617: normalized_half = field_name.replace("（", "(").replace("）", ")")
+1618: if normalized_half in aliases:
+1619: return aliases[normalized_half]
+1620: # 反向括号差异匹配（半角→全角）
+1621: normalized_full = field_name.replace("(", "（").replace(")", "）")
+1622: if normalized_full in aliases:
+1623: return aliases[normalized_full]
+1624: return field_name
+1625: def map_headers(headers: List[str]) -> Tuple[List[str], Dict[str, str], List[str]]:
+1626: """
+1627: 批量映射表头。
+1628: Args:
+1629: headers: 原始表头列表
+1630: Returns:
+1631: (映射后的表头列表, 映射记录{原名→新名}, 无法识别的字段列表)
+1632: """
+1633: aliases = load_aliases()
+1634: mapped = []
+1635: mapping_log = {}
+1636: unrecognized = []
+1637: for h in headers:
+1638: if not h:
+1639: mapped.append(h)
+1640: continue
+1641: original = str(h).strip()
+1642: standard = map_field_name(original, aliases)
+1643: mapped.append(standard)
+1644: if standard != original:
+1645: mapping_log[original] = standard
+1646: # 无法识别的字段不做判断，交给 template_detector
+1647: return mapped, mapping_log, unrecognized
+1648: // === 文件: core\field_mapper.py 结束 ===
+1649: // === 文件: core\id_validator.py 开始 ===
+1650: """
+1651: id_validator.py — 身份证校验模块
+1652: 提供 18 位身份证号的格式校验、校验位验证、出生日期提取和比对。
+1653: """
+1654: import re
+1655: from datetime import date
+1656: from typing import Optional, Tuple, List
+1657: from dataclasses import dataclass
+1658: # 校验位权重因子
+1659: WEIGHT_FACTORS = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2]
+1660: # 校验位对应值
+1661: CHECK_CODES = ['1', '0', 'X', '9', '8', '7', '6', '5', '4', '3', '2']
+1662: @dataclass
+1663: class IDValidationResult:
+1664: """身份证校验结果"""
+1665: is_valid: bool  # 格式是否合法
+1666: id_number: str  # 原始身份证号
+1667: birth_date: Optional[date] = None  # 从身份证中提取的出生日期
+1668: gender: Optional[str] = None  # 根据身份证判断的性别
+1669: errors: List[str] = None  # 错误列表
+1670: def __post_init__(self):
+1671: if self.errors is None:
+1672: self.errors = []
+1673: def validate_id_number(id_number: str) -> IDValidationResult:
+1674: """
+1675: 校验 18 位身份证号。
+1676: 校验内容：
+1677: 1. 长度是否为 18 位
+1678: 2. 前 17 位是否为数字
+1679: 3. 校验位是否正确
+1680: 4. 出生日期是否合法
+1681: Returns:
+1682: IDValidationResult
+1683: """
+1684: result = IDValidationResult(is_valid=True, id_number=id_number)
+1685: if not id_number or not isinstance(id_number, str):
+1686: result.is_valid = False
+1687: result.errors.append("身份证号为空")
+1688: return result
+1689: # 清洗: 去空格, X 转大写
+1690: id_number = id_number.strip().replace(' ', '').upper()
+1691: result.id_number = id_number
+1692: # 长度校验
+1693: if len(id_number) != 18:
+1694: result.is_valid = False
+1695: result.errors.append(f"身份证号长度应为18位，当前为{len(id_number)}位")
+1696: return result
+1697: # 前 17 位必须是数字
+1698: if not id_number[:17].isdigit():
+1699: result.is_valid = False
+1700: result.errors.append("身份证号前17位应全部为数字")
+1701: return result
+1702: # 第 18 位必须是数字或 X
+1703: if id_number[17] not in '0123456789X':
+1704: result.is_valid = False
+1705: result.errors.append("身份证号第18位应为数字或X")
+1706: return result
+1707: # 校验位计算
+1708: total = sum(int(id_number[i]) * WEIGHT_FACTORS[i] for i in range(17))
+1709: expected_check = CHECK_CODES[total % 11]
+1710: if id_number[17] != expected_check:
+1711: result.is_valid = False
+1712: result.errors.append(f"身份证校验位错误，期望第18位为 {expected_check}，实际为 {id_number[17]}")
+1713: # 提取出生日期
+1714: birth_str = id_number[6:14]
+1715: try:
+1716: year = int(birth_str[:4])
+1717: month = int(birth_str[4:6])
+1718: day = int(birth_str[6:8])
+1719: result.birth_date = date(year, month, day)
+1720: except (ValueError, OverflowError):
+1721: result.is_valid = False
+1722: result.errors.append(f"身份证号中的出生日期无效: {birth_str}")
+1723: # 提取性别（第 17 位奇数为男，偶数为女）
+1724: gender_code = int(id_number[16])
+1725: result.gender = "男" if gender_code % 2 == 1 else "女"
+1726: return result
+1727: def extract_birth_date(id_number: str) -> Optional[date]:
+1728: """从身份证号中提取出生日期"""
+1729: if not id_number or len(str(id_number).strip()) < 14:
+1730: return None
+1731: id_number = str(id_number).strip()
+1732: try:
+1733: birth_str = id_number[6:14]
+1734: return date(int(birth_str[:4]), int(birth_str[4:6]), int(birth_str[6:8]))
+1735: except (ValueError, IndexError):
+1736: return None
+1737: def check_birth_date_match(id_number: str, stated_birth_date: Optional[date]) -> Tuple[bool, str]:
+1738: """
+1739: 检查身份证号中的出生日期与填写的出生日期是否一致。
+1740: Returns:
+1741: (是否一致, 说明)
+1742: """
+1743: if stated_birth_date is None:
+1744: return True, "未填写出生日期，无法比对"
+1745: extracted = extract_birth_date(id_number)
+1746: if extracted is None:
+1747: return False, "无法从身份证号提取出生日期"
+1748: if extracted == stated_birth_date:
+1749: return True, "出生日期一致"
+1750: else:
+1751: return False, f"身份证出生日期为 {extracted}，但表中填写为 {stated_birth_date}"
+1752: // === 文件: core\id_validator.py 结束 ===
+1753: // === 文件: core\issue_builder.py 开始 ===
+1754: """
+1755: issue_builder.py — 异常对象构建模块
+1756: 将校验结果统一转换为标准异常对象，支持按人/班级/学院汇总。
+1757: """
+1758: from dataclasses import dataclass, field
+1759: from typing import Any, List, Dict, Optional
+1760: from enum import Enum
+1761: class IssueSeverity(str, Enum):
+1762: """异常级别"""
+1763: CRITICAL = "严重错误"
+1764: WARNING = "一般错误"
+1765: INFO = "风险提示"
+1766: @dataclass
+1767: class Issue:
+1768: """单条异常记录"""
+1769: row_index: int  # 数据行号
+1770: person_name: str  # 姓名
+1771: field_name: str  # 异常字段
+1772: original_value: Any  # 原始值
+1773: severity: str  # 异常级别: 严重错误 / 一般错误 / 风险提示
+1774: message: str  # 异常说明
+1775: suggestion: str = ""  # 修正建议
+1776: rule_basis: str = ""  # 规则依据
+1777: rule_code: str = ""  # 规则编号
+1778: college: str = ""  # 所属学院
+1779: class_name: str = ""  # 所属班级
+1780: table_type: str = ""  # 表格类型
+1781: @dataclass
+1782: class IssueCollection:
+1783: """异常集合"""
+1784: issues: List[Issue] = field(default_factory=list)
+1785: @property
+1786: def total(self) -> int:
+1787: return len(self.issues)
+1788: @property
+1789: def critical_count(self) -> int:
+1790: return sum(1 for i in self.issues if i.severity == IssueSeverity.CRITICAL)
+1791: @property
+1792: def warning_count(self) -> int:
+1793: return sum(1 for i in self.issues if i.severity == IssueSeverity.WARNING)
+1794: @property
+1795: def info_count(self) -> int:
+1796: return sum(1 for i in self.issues if i.severity == IssueSeverity.INFO)
+1797: def add(self, issue: Issue):
+1798: self.issues.append(issue)
+1799: def get_by_person(self) -> Dict[str, List[Issue]]:
+1800: """按人分组"""
+1801: result = {}
+1802: for issue in self.issues:
+1803: key = f"{issue.person_name}(行{issue.row_index})"
+1804: if key not in result:
+1805: result[key] = []
+1806: result[key].append(issue)
+1807: return result
+1808: def get_by_class(self) -> Dict[str, List[Issue]]:
+1809: """按班级分组"""
+1810: result = {}
+1811: for issue in self.issues:
+1812: key = issue.class_name or "未知班级"
+1813: if key not in result:
+1814: result[key] = []
+1815: result[key].append(issue)
+1816: return result
+1817: def get_by_college(self) -> Dict[str, List[Issue]]:
+1818: """按学院分组"""
+1819: result = {}
+1820: for issue in self.issues:
+1821: key = issue.college or "未知学院"
+1822: if key not in result:
+1823: result[key] = []
+1824: result[key].append(issue)
+1825: return result
+1826: def get_field_frequency(self) -> Dict[str, int]:
+1827: """获取高频错误字段排行"""
+1828: freq = {}
+1829: for issue in self.issues:
+1830: freq[issue.field_name] = freq.get(issue.field_name, 0) + 1
+1831: return dict(sorted(freq.items(), key=lambda x: x[1], reverse=True))
+1832: def to_issue_list_data(self) -> List[Dict]:
+1833: """转换为问题清单数据格式（用于导出）"""
+1834: return [
+1835: {
+1836: "行号": issue.row_index,
+1837: "姓名": issue.person_name,
+1838: "所属学院/班级": f"{issue.college} / {issue.class_name}" if issue.college else issue.class_name,
+1839: "表格类型": issue.table_type,
+1840: "异常字段": issue.field_name,
+1841: "原始值": str(issue.original_value) if issue.original_value is not None else "",
+1842: "异常级别": issue.severity,
+1843: "异常原因": issue.message,
+1844: "修改建议": issue.suggestion,
+1845: "规则依据": issue.rule_basis,
+1846: }
+1847: for issue in self.issues
+1848: ]
+1849: def build_issue(
+1850: row_index: int,
+1851: row_data: Dict[str, Any],
+1852: field_name: str,
+1853: severity: IssueSeverity,
+1854: message: str,
+1855: suggestion: str = "",
+1856: rule_basis: str = "",
+1857: rule_code: str = "",
+1858: table_type: str = "",
+1859: ) -> Issue:
+1860: """
+1861: 构建单条异常对象。
+1862: Args:
+1863: row_index: 数据行号
+1864: row_data: 该行完整数据
+1865: field_name: 异常字段名
+1866: severity: 异常级别
+1867: message: 异常说明
+1868: suggestion: 修正建议
+1869: rule_basis: 规则依据
+1870: rule_code: 规则编号
+1871: table_type: 表格类型
+1872: Returns:
+1873: Issue 对象
+1874: """
+1875: return Issue(
+1876: row_index=row_index,
+1877: person_name=str(row_data.get("姓名", "")) or f"行{row_index}",
+1878: field_name=field_name,
+1879: original_value=row_data.get(field_name),
+1880: severity=severity,
+1881: message=message,
+1882: suggestion=suggestion,
+1883: rule_basis=rule_basis,
+1884: rule_code=rule_code,
+1885: college=str(row_data.get("学院", "")) or "",
+1886: class_name=str(row_data.get("班级", "")) or "",
+1887: table_type=table_type,
+1888: )
+1889: // === 文件: core\issue_builder.py 结束 ===
+1890: // === 文件: core\metrics.py 开始 ===
+1891: """
+1892: metrics.py — 统计计算模块
+1893: 计算总人数、异常数、各学院异常排行、高频错误字段排行等。
+1894: """
+1895: from typing import Dict, Any, List
+1896: from dataclasses import dataclass, field
+1897: from core.issue_builder import IssueCollection
+1898: @dataclass
+1899: class ValidationMetrics:
+1900: """校验统计指标"""
+1901: total_count: int = 0  # 总人数
+1902: normal_count: int = 0  # 正常数据条数
+1903: issue_count: int = 0  # 异常数据条数（有至少一条异常的人数）
+1904: critical_count: int = 0  # 严重错误数量
+1905: warning_count: int = 0  # 一般错误数量
+1906: info_count: int = 0  # 风险提示数量
+1907: college_ranking: Dict[str, int] = field(default_factory=dict)  # 各学院异常数
+1908: class_ranking: Dict[str, int] = field(default_factory=dict)  # 各班级异常数
+1909: field_frequency: Dict[str, int] = field(default_factory=dict)  # 高频错误字段
+1910: normalization_fixes: int = 0  # 规范化修正数量
+1911: def calculate_metrics(
+1912: total_records: int,
+1913: issues: IssueCollection,
+1914: normalization_fixes: int = 0,
+1915: ) -> ValidationMetrics:
+1916: """
+1917: 计算校验统计指标。
+1918: Args:
+1919: total_records: 总数据行数
+1920: issues: 异常集合
+1921: normalization_fixes: 规范化修正数
+1922: Returns:
+1923: ValidationMetrics
+1924: """
+1925: metrics = ValidationMetrics()
+1926: metrics.total_count = total_records
+1927: metrics.normalization_fixes = normalization_fixes
+1928: # 统计异常级别
+1929: metrics.critical_count = issues.critical_count
+1930: metrics.warning_count = issues.warning_count
+1931: metrics.info_count = issues.info_count
+1932: # 统计异常人数（去重）
+1933: issue_rows = set(i.row_index for i in issues.issues)
+1934: metrics.issue_count = len(issue_rows)
+1935: metrics.normal_count = total_records - metrics.issue_count
+1936: # 各学院异常数
+1937: by_college = issues.get_by_college()
+1938: metrics.college_ranking = {k: len(v) for k, v in by_college.items()}
+1939: metrics.college_ranking = dict(sorted(
+1940: metrics.college_ranking.items(), key=lambda x: x[1], reverse=True
+1941: ))
+1942: # 各班级异常数
+1943: by_class = issues.get_by_class()
+1944: metrics.class_ranking = {k: len(v) for k, v in by_class.items()}
+1945: metrics.class_ranking = dict(sorted(
+1946: metrics.class_ranking.items(), key=lambda x: x[1], reverse=True
+1947: ))
+1948: # 高频错误字段
+1949: metrics.field_frequency = issues.get_field_frequency()
+1950: return metrics
+1951: // === 文件: core\metrics.py 结束 ===
+1952: // === 文件: core\normalizer.py 开始 ===
+1953: """
+1954: normalizer.py — 字段规范化模块
+1955: 对导入数据进行清洗和格式统一，包括：
+1956: - 日期格式统一
+1957: - 文本清洗（去空格、全角转半角、空值识别）
+1958: - 数值类型修正
+1959: """
+1960: import re
+1961: import unicodedata
+1962: from typing import Any, Optional, List, Dict, Tuple
+1963: from dataclasses import dataclass, field
+1964: from datetime import date, datetime
+1965: from core.date_utils import parse_date, format_date
+1966: @dataclass
+1967: class NormalizationRecord:
+1968: """单次规范化修正记录"""
+1969: row_index: int
+1970: field_name: str
+1971: original_value: Any
+1972: normalized_value: Any
+1973: action: str  # 修正操作描述
+1974: @dataclass
+1975: class NormalizationResult:
+1976: """规范化处理结果"""
+1977: data: List[Dict[str, Any]]  # 规范化后的数据
+1978: records: List[NormalizationRecord] = field(default_factory=list)  # 修正记录
+1979: field_fix_count: int = 0  # 修正字段总数
+1980: # 全角转半角映射
+1981: def full_to_half(text: str) -> str:
+1982: """全角字符转半角"""
+1983: result = []
+1984: for char in text:
+1985: code = ord(char)
+1986: # 全角空格
+1987: if code == 0x3000:
+1988: result.append(' ')
+1989: # 其他全角字符
+1990: elif 0xFF01 <= code <= 0xFF5E:
+1991: result.append(chr(code - 0xFEE0))
+1992: else:
+1993: result.append(char)
+1994: return ''.join(result)
+1995: def clean_text(value: Any) -> Optional[str]:
+1996: """
+1997: 文本字段清洗：
+1998: 1. 去前后空格
+1999: 2. 去多余内部空格
+2000: 3. 全角转半角
+2001: 4. 空字符串识别为 None
+2002: """
+2003: if value is None:
+2004: return None
+2005: text = str(value).strip()
+2006: if not text or text.lower() in ('none', 'null', 'nan', 'n/a', '-', '——', '/'):
+2007: return None
+2008: # 全角转半角
+2009: text = full_to_half(text)
+2010: # 去多余内部空格（保留单个空格）
+2011: text = re.sub(r'\s+', ' ', text)
+2012: # 去前后空格
+2013: text = text.strip()
+2014: return text if text else None
+2015: def normalize_date_field(value: Any) -> Tuple[Optional[str], Optional[date]]:
+2016: """
+2017: 日期字段规范化。
+2018: Returns:
+2019: (格式化后的字符串, date对象)
+2020: """
+2021: if value is None:
+2022: return None, None
+2023: d = parse_date(value)
+2024: if d is None:
+2025: return str(value).strip() if value else None, None
+2026: return format_date(d), d
+2027: def normalize_number(value: Any) -> Optional[int]:
+2028: """
+2029: 数值字段规范化。
+2030: 将文本数字转为整数，检测非法值。
+2031: """
+2032: if value is None:
+2033: return None
+2034: if isinstance(value, (int, float)):
+2035: if isinstance(value, float) and value != int(value):
+2036: return None  # 非整数
+2037: return int(value)
+2038: text = str(value).strip()
+2039: text = full_to_half(text)
+2040: if not text:
+2041: return None
+2042: # 尝试转整数
+2043: try:
+2044: return int(float(text))
+2045: except (ValueError, OverflowError):
+2046: return None
+2047: # 日期类字段名列表
+2048: DATE_FIELDS = {
+2049: "出生年月日", "出生日期", "入党申请书时间", "入党申请书时间(年月日)",
+2050: "入党申请书时间（年月日）", "确定为入党积极分子时间", "确定为入党积极分子时间(年月日)",
+2051: "确定为入党积极分子时间（年月日）", "确定为发展对象时间", "确定为发展对象时间(年月日)",
+2052: "确定为发展对象时间（年月日）", "入党时间", "入党时间(年月日)", "入党时间（年月日）",
+2053: }
+2054: # 数值类字段名列表
+2055: NUMBER_FIELDS = {
+2056: "序号", "党校培训成绩", "总人数", "总 人 数", "党员数", "投票人数",
+2057: "赞成票数", "反对票数", "弃权票数", "学习成绩名次", "综合测评名次",
+2058: }
+2059: # 文本类字段名列表（需要清洗但不做类型转换的）
+2060: TEXT_FIELDS = {
+2061: "姓名", "性别", "民族", "籍贯", "专业", "年级", "班级",
+2062: "本科/硕士研究生/博士研究生", "学历", "职务", "所属支部", "所属党支部",
+2063: "身份证号", "入党志愿书编号", "手机号码", "获奖情况", "备注",
+2064: }
+2065: def normalize_row(row: Dict[str, Any], row_index: int) -> Tuple[Dict[str, Any], List[NormalizationRecord]]:
+2066: """
+2067: 对单行数据进行规范化处理。
+2068: Args:
+2069: row: 原始数据行（字段名→值）
+2070: row_index: 行号
+2071: Returns:
+2072: (规范化后的数据行, 修正记录列表)
+2073: """
+2074: normalized = {}
+2075: records = []
+2076: for field_name, value in row.items():
+2077: original = value
+2078: if field_name in DATE_FIELDS:
+2079: # 日期字段
+2080: formatted, date_obj = normalize_date_field(value)
+2081: normalized[field_name] = formatted
+2082: # 额外存储 date 对象方便后续校验
+2083: normalized[f"_date_{field_name}"] = date_obj
+2084: if formatted != str(original).strip() if original else formatted is not None:
+2085: if original is not None:
+2086: records.append(NormalizationRecord(
+2087: row_index=row_index,
+2088: field_name=field_name,
+2089: original_value=original,
+2090: normalized_value=formatted,
+2091: action="日期格式统一"
+2092: ))
+2093: elif field_name in NUMBER_FIELDS:
+2094: # 数值字段
+2095: num = normalize_number(value)
+2096: normalized[field_name] = num
+2097: if num is not None and str(num) != str(original).strip() if original else False:
+2098: records.append(NormalizationRecord(
+2099: row_index=row_index,
+2100: field_name=field_name,
+2101: original_value=original,
+2102: normalized_value=num,
+2103: action="数值类型修正"
+2104: ))
+2105: else:
+2106: # 文本字段
+2107: cleaned = clean_text(value)
+2108: normalized[field_name] = cleaned
+2109: if cleaned != (str(original).strip() if original else None):
+2110: if original is not None and cleaned != original:
+2111: records.append(NormalizationRecord(
+2112: row_index=row_index,
+2113: field_name=field_name,
+2114: original_value=original,
+2115: normalized_value=cleaned,
+2116: action="文本清洗"
+2117: ))
+2118: return normalized, records
+2119: def normalize_data(data: List[Dict[str, Any]]) -> NormalizationResult:
+2120: """
+2121: 对完整数据集进行规范化处理。
+2122: Args:
+2123: data: 原始数据列表
+2124: Returns:
+2125: NormalizationResult
+2126: """
+2127: result = NormalizationResult(data=[])
+2128: for i, row in enumerate(data):
+2129: normalized_row, records = normalize_row(row, i + 1)
+2130: result.data.append(normalized_row)
+2131: result.records.extend(records)
+2132: result.field_fix_count = len(result.records)
+2133: return result
+2134: // === 文件: core\normalizer.py 结束 ===
+2135: // === 文件: core\rule_engine.py 开始 ===
+2136: """
+2137: rule_engine.py — 规则引擎
+2138: 统一调度规则校验，支持从配置文件加载规则。
+2139: 根据表格类型分发到对应的校验器。
+2140: """
+2141: import json
+2142: import os
+2143: from typing import List, Dict, Any, Optional
+2144: from dataclasses import dataclass, field
+2145: from core.issue_builder import Issue, IssueCollection
+2146: from core.validators.activist_validator import validate_activist
+2147: from core.validators.development_validator import validate_development
+2148: from core.validators.probationary_validator import validate_probationary
+2149: from core.validators.full_member_validator import validate_full_member
+2150: CONFIG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "infra", "config")
+2151: @dataclass
+2152: class RuleConfig:
+2153: """规则配置对象"""
+2154: rule_code: str
+2155: rule_name: str
+2156: table_type: str
+2157: description: str
+2158: severity: str
+2159: enabled: bool = True
+2160: def load_rules(table_type: Optional[str] = None) -> List[RuleConfig]:
+2161: """
+2162: 从配置文件加载规则。
+2163: Args:
+2164: table_type: 表格类型筛选（不传则加载全部）
+2165: Returns:
+2166: 规则配置列表
+2167: """
+2168: config_path = os.path.join(CONFIG_DIR, "rules.json")
+2169: with open(config_path, "r", encoding="utf-8") as f:
+2170: rules_data = json.load(f)
+2171: rules = []
+2172: for rd in rules_data:
+2173: rule = RuleConfig(
+2174: rule_code=rd["rule_code"],
+2175: rule_name=rd["rule_name"],
+2176: table_type=rd["table_type"],
+2177: description=rd.get("description", ""),
+2178: severity=rd.get("severity", "warning"),
+2179: enabled=rd.get("enabled", True),
+2180: )
+2181: if table_type is None or rule.table_type == table_type:
+2182: if rule.enabled:
+2183: rules.append(rule)
+2184: return rules
+2185: def get_enabled_rule_codes(table_type: str) -> set:
+2186: """获取指定表格类型的已启用规则编码集合"""
+2187: rules = load_rules(table_type)
+2188: return {r.rule_code for r in rules}
+2189: def run_validation(
+2190: table_type: str,
+2191: data: List[Dict[str, Any]],
+2192: table_type_name: str = "",
+2193: ) -> IssueCollection:
+2194: """
+2195: 执行规则校验。
+2196: Args:
+2197: table_type: 表格类型 (activist / development / probationary)
+2198: data: 规范化后的数据
+2199: table_type_name: 表格类型中文名
+2200: Returns:
+2201: IssueCollection
+2202: """
+2203: enabled_rules = get_enabled_rule_codes(table_type)
+2204: collection = IssueCollection()
+2205: if table_type == "activist":
+2206: issues = validate_activist(data, enabled_rules, table_type_name)
+2207: elif table_type == "development":
+2208: issues = validate_development(data, enabled_rules, table_type_name)
+2209: elif table_type == "probationary":
+2210: issues = validate_probationary(data, enabled_rules, table_type_name)
+2211: elif table_type == "full_member":
+2212: issues = validate_full_member(data, enabled_rules, table_type_name)
+2213: else:
+2214: return collection
+2215: for issue in issues:
+2216: collection.add(issue)
+2217: return collection
+2218: // === 文件: core\rule_engine.py 结束 ===
+2219: // === 文件: core\splitter.py 开始 ===
+2220: """
+2221: splitter.py — 汇总表拆分模块
+2222: 将总表数据按学院、班级等维度拆分为多个子数据集。
+2223: """
+2224: from typing import List, Dict, Any, Optional
+2225: from dataclasses import dataclass, field
+2226: @dataclass
+2227: class SplitResult:
+2228: """拆分结果"""
+2229: dimension: str  # 拆分维度名称
+2230: groups: Dict[str, List[Dict[str, Any]]] = field(default_factory=dict)
+2231: @property
+2232: def group_count(self) -> int:
+2233: return len(self.groups)
+2234: @property
+2235: def total_records(self) -> int:
+2236: return sum(len(v) for v in self.groups.values())
+2237: def split_by_field(data: List[Dict[str, Any]], field_name: str,
+2238: default_group: str = "未知") -> SplitResult:
+2239: """
+2240: 按指定字段拆分数据。
+2241: Args:
+2242: data: 数据列表
+2243: field_name: 拆分依据的字段名
+2244: default_group: 字段为空时的默认分组名
+2245: Returns:
+2246: SplitResult
+2247: """
+2248: result = SplitResult(dimension=field_name)
+2249: for row in data:
+2250: # 跳过空行（无姓名）
+2251: if not row.get("姓名"):
+2252: continue
+2253: group_key = row.get(field_name)
+2254: if not group_key:
+2255: group_key = default_group
+2256: group_key = str(group_key).strip()
+2257: if group_key not in result.groups:
+2258: result.groups[group_key] = []
+2259: result.groups[group_key].append(row)
+2260: return result
+2261: def split_by_college(data: List[Dict[str, Any]]) -> SplitResult:
+2262: """按学院拆分"""
+2263: # 尝试多种可能的字段名
+2264: for field_name in ["学院", "所在学院", "所属学院"]:
+2265: has_field = any(row.get(field_name) for row in data)
+2266: if has_field:
+2267: return split_by_field(data, field_name, "未知学院")
+2268: return SplitResult(dimension="学院", groups={"全部": data})
+2269: def split_by_class(data: List[Dict[str, Any]]) -> SplitResult:
+2270: """按班级拆分"""
+2271: return split_by_field(data, "班级", "未知班级")
+2272: def split_by_branch(data: List[Dict[str, Any]]) -> SplitResult:
+2273: """按党支部拆分"""
+2274: for field_name in ["所属支部", "所属党支部", "党支部"]:
+2275: has_field = any(row.get(field_name) for row in data)
+2276: if has_field:
+2277: return split_by_field(data, field_name, "未知支部")
+2278: return SplitResult(dimension="党支部", groups={"全部": data})
+2279: // === 文件: core\splitter.py 结束 ===
+2280: // === 文件: core\template_detector.py 开始 ===
+2281: """
+2282: template_detector.py — 模板识别模块
+2283: 负责判断导入的 Excel 文件属于哪种备案表类型，
+2284: 并检测字段完整性和模板兼容性。
+2285: """
+2286: import json
+2287: import os
+2288: from typing import Dict, List, Optional, Tuple
+2289: from dataclasses import dataclass, field
+2290: CONFIG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "infra", "config")
+2291: def _normalize_brackets(s: str) -> str:
+2292: """统一括号为半角，用于字段名比较"""
+2293: return s.replace("（", "(").replace("）", ")").replace("\\n", "").replace("\\r", "").strip()
+2294: @dataclass
+2295: class DetectionResult:
+2296: """模板识别结果"""
+2297: table_type: Optional[str] = None  # activist / development / probationary
+2298: table_name: str = ""  # 中文名
+2299: confidence: float = 0.0  # 匹配置信度 0-1
+2300: matched_fields: List[str] = field(default_factory=list)
+2301: missing_fields: List[str] = field(default_factory=list)
+2302: extra_fields: List[str] = field(default_factory=list)
+2303: abnormal_columns: List[str] = field(default_factory=list)
+2304: header_row: int = 0
+2305: data_start_row: int = 0
+2306: sub_header_row: Optional[int] = None
+2307: is_compatible: bool = False
+2308: message: str = ""
+2309: def load_field_mapping() -> Dict:
+2310: """加载字段映射配置"""
+2311: config_path = os.path.join(CONFIG_DIR, "field_mapping.json")
+2312: with open(config_path, "r", encoding="utf-8") as f:
+2313: return json.load(f)
+2314: def detect_by_title(title_text: str, mapping: Dict) -> Optional[str]:
+2315: """通过标题行文本判断表格类型"""
+2316: if not title_text:
+2317: return None
+2318: for table_type, config in mapping.items():
+2319: for keyword in config.get("title_keywords", []):
+2320: if keyword in title_text:
+2321: return table_type
+2322: return None
+2323: def detect_by_headers(headers: List[str], mapping: Dict) -> Tuple[Optional[str], float]:
+2324: """
+2325: 通过表头字段匹配判断表格类型。
+2326: Returns:
+2327: (表格类型, 匹配置信度)
+2328: """
+2329: if not headers:
+2330: return None, 0.0
+2331: best_type = None
+2332: best_score = 0.0
+2333: # 清洗表头（统一括号）
+2334: clean_headers = set()
+2335: clean_headers_normalized = set()
+2336: for h in headers:
+2337: if h:
+2338: s = str(h).strip()
+2339: clean_headers.add(s)
+2340: clean_headers_normalized.add(_normalize_brackets(s))
+2341: for table_type, config in mapping.items():
+2342: standard = set(config["standard_fields"])
+2343: standard_normalized = set(_normalize_brackets(f) for f in standard)
+2344: matched = clean_headers_normalized & standard_normalized
+2345: if standard_normalized:
+2346: score = len(matched) / len(standard_normalized)
+2347: else:
+2348: score = 0.0
+2349: if score > best_score:
+2350: best_score = score
+2351: best_type = table_type
+2352: return best_type, best_score
+2353: def detect_template(title_text: str, headers: List[str],
+2354: sub_headers: Optional[List[str]] = None) -> DetectionResult:
+2355: """
+2356: 综合识别表格模板类型。
+2357: Args:
+2358: title_text: 第一行标题文本
+2359: headers: 表头字段列表
+2360: sub_headers: 子表头字段列表（发展对象表的票数子列）
+2361: Returns:
+2362: DetectionResult
+2363: """
+2364: result = DetectionResult()
+2365: mapping = load_field_mapping()
+2366: # 1. 先通过标题判断
+2367: type_by_title = detect_by_title(title_text, mapping)
+2368: # 2. 再通过表头判断
+2369: type_by_headers, confidence = detect_by_headers(headers, mapping)
+2370: # 3. 综合判断
+2371: if type_by_title and type_by_headers and type_by_title == type_by_headers:
+2372: result.table_type = type_by_title
+2373: result.confidence = min(confidence + 0.2, 1.0)
+2374: elif type_by_title:
+2375: result.table_type = type_by_title
+2376: result.confidence = 0.7
+2377: elif type_by_headers and confidence >= 0.3:
+2378: result.table_type = type_by_headers
+2379: result.confidence = confidence
+2380: else:
+2381: result.is_compatible = False
+2382: result.message = "无法识别表格类型，请确认是否为支持的备案表模板"
+2383: return result
+2384: # 4. 获取模板配置
+2385: config = mapping[result.table_type]
+2386: result.table_name = config["name"]
+2387: result.header_row = config.get("header_row", 3)
+2388: result.data_start_row = config.get("data_start_row", 5)
+2389: result.sub_header_row = config.get("sub_header_row")
+2390: # 5. 计算字段匹配详情（使用括号归一化比较）
+2391: standard_set = set(config["standard_fields"])
+2392: standard_norm_map = {_normalize_brackets(f): f for f in standard_set}  # 归一化→原始
+2393: clean_headers = set()
+2394: header_norm_map = {}  # 归一化→原始
+2395: for h in headers:
+2396: if h:
+2397: s = str(h).strip()
+2398: clean_headers.add(s)
+2399: header_norm_map[_normalize_brackets(s)] = s
+2400: # 合并子表头
+2401: if sub_headers:
+2402: for h in sub_headers:
+2403: if h:
+2404: s = str(h).strip()
+2405: clean_headers.add(s)
+2406: header_norm_map[_normalize_brackets(s)] = s
+2407: # 归一化后比较
+2408: matched_norm = set(standard_norm_map.keys()) & set(header_norm_map.keys())
+2409: missing_norm = set(standard_norm_map.keys()) - set(header_norm_map.keys())
+2410: extra_norm = set(header_norm_map.keys()) - set(standard_norm_map.keys())
+2411: result.matched_fields = sorted([standard_norm_map[n] for n in matched_norm])
+2412: result.missing_fields = sorted([standard_norm_map[n] for n in missing_norm])
+2413: result.extra_fields = sorted([header_norm_map[n] for n in extra_norm
+2414: if header_norm_map[n] not in ("校验", "")])
+2415: # 6. 判断兼容性
+2416: required_set = set(config.get("required_fields", []))
+2417: required_norm = set(_normalize_brackets(f) for f in required_set)
+2418: missing_required_norm = required_norm - set(header_norm_map.keys())
+2419: if missing_required_norm:
+2420: # 转回原始名称用于提示
+2421: missing_req_names = [standard_norm_map.get(n, n) for n in missing_required_norm]
+2422: result.is_compatible = False
+2423: result.message = f"缺少必要字段: {', '.join(sorted(missing_req_names))}"
+2424: else:
+2425: result.is_compatible = True
+2426: if result.missing_fields:
+2427: result.message = f"识别为{result.table_name}，但缺少以下可选字段: {', '.join(result.missing_fields)}"
+2428: else:
+2429: result.message = f"识别为{result.table_name}，模板完全匹配"
+2430: return result
+2431: // === 文件: core\template_detector.py 结束 ===
+2432: // === 文件: core\__init__.py 开始 ===
+2433: # core — 业务核心层
+2434: // === 文件: core\__init__.py 结束 ===
+2435: // === 文件: core\validators\activist_validator.py 开始 ===
+2436: """
+2437: activist_validator.py — 入党积极分子备案表校验器
+2438: 校验规则:
+2439: - ACT_AGE_18: 递交入党申请书时须年满18周岁
+2440: - ACT_ACTIVIST_2M: 申请书到确定积极分子应满2个月
+2441: - 必填字段检查
+2442: """
+2443: from typing import List, Dict, Any, Set
+2444: from core.issue_builder import Issue, IssueSeverity, build_issue
+2445: from core.date_utils import calculate_age, date_diff_months
+2446: def validate_activist(
+2447: data: List[Dict[str, Any]],
+2448: enabled_rules: Set[str],
+2449: table_type_name: str = "学生入党积极分子备案表",
+2450: ) -> List[Issue]:
+2451: """
+2452: 对入党积极分子备案表数据进行校验。
+2453: Args:
+2454: data: 规范化后的数据
+2455: enabled_rules: 已启用的规则编码集合
+2456: table_type_name: 表格类型名称
+2457: Returns:
+2458: 异常列表
+2459: """
+2460: issues = []
+2461: for i, row in enumerate(data):
+2462: row_idx = i + 1
+2463: name = row.get("姓名")
+2464: if not name:
+2465: continue  # 空行跳过
+2466: # --- 必填字段检查 ---
+2467: required = {
+2468: "姓名": "姓名为必填项",
+2469: "性别": "性别为必填项",
+2470: }
+2471: for field_name, msg in required.items():
+2472: if not row.get(field_name):
+2473: issues.append(build_issue(
+2474: row_idx, row, field_name,
+2475: IssueSeverity.WARNING, msg,
+2476: suggestion="请补充填写",
+2477: table_type=table_type_name,
+2478: ))
+2479: # --- 日期字段获取 ---
+2480: birth_date = row.get("_date_出生年月日")
+2481: apply_date = row.get("_date_入党申请书时间(年月日)")
+2482: activist_date = row.get("_date_确定为入党积极分子时间(年月日)")
+2483: # --- ACT_AGE_18: 递交入党申请书时须年满18周岁 ---
+2484: if "ACT_AGE_18" in enabled_rules and birth_date and apply_date:
+2485: age = calculate_age(birth_date, apply_date)
+2486: if age is not None and age < 18:
+2487: issues.append(build_issue(
+2488: row_idx, row, "出生年月日",
+2489: IssueSeverity.CRITICAL,
+2490: f"递交入党申请书时未满18周岁（实际年龄: {age}岁）",
+2491: suggestion="请核实出生日期和入党申请书时间",
+2492: rule_basis="根据实施细则，递交入党申请书时应年满18周岁",
+2493: rule_code="ACT_AGE_18",
+2494: table_type=table_type_name,
+2495: ))
+2496: # --- ACT_ACTIVIST_2M: 申请书到确定积极分子应满2个月 ---
+2497: if "ACT_ACTIVIST_2M" in enabled_rules and apply_date and activist_date:
+2498: months = date_diff_months(apply_date, activist_date)
+2499: if months is not None and months < 2:
+2500: issues.append(build_issue(
+2501: row_idx, row, "确定为入党积极分子时间(年月日)",
+2502: IssueSeverity.WARNING,
+2503: f"从递交申请书到确定积极分子时间不足2个月（实际: {months}个月）",
+2504: suggestion="请确认日期是否正确",
+2505: rule_basis="从递交入党申请书到确定为入党积极分子一般应满2个月",
+2506: rule_code="ACT_ACTIVIST_2M",
+2507: table_type=table_type_name,
+2508: ))
+2509: # --- 日期缺失提示 ---
+2510: date_fields = {
+2511: "入党申请书时间(年月日)": apply_date,
+2512: "确定为入党积极分子时间(年月日)": activist_date,
+2513: "出生年月日": birth_date,
+2514: }
+2515: for field_name, date_val in date_fields.items():
+2516: raw = row.get(field_name)
+2517: if raw and date_val is None:
+2518: issues.append(build_issue(
+2519: row_idx, row, field_name,
+2520: IssueSeverity.WARNING,
+2521: f"日期格式无法解析: {raw}",
+2522: suggestion="请使用标准日期格式，如 2023-10-08",
+2523: table_type=table_type_name,
+2524: ))
+2525: elif not raw and field_name != "出生年月日":
+2526: issues.append(build_issue(
+2527: row_idx, row, field_name,
+2528: IssueSeverity.WARNING,
+2529: f"{field_name}未填写",
+2530: suggestion="请补充填写",
+2531: table_type=table_type_name,
+2532: ))
+2533: return issues
+2534: // === 文件: core\validators\activist_validator.py 结束 ===
+2535: // === 文件: core\validators\development_validator.py 开始 ===
+2536: """
+2537: development_validator.py — 发展对象备案表校验器
+2538: 校验规则:
+2539: - DEV_AGE_18: 递交入党申请书时须年满18周岁
+2540: - DEV_TRAIN_1Y: 积极分子培养须满1年以上
+2541: - DEV_VOTE_LOGIC: 推荐票数逻辑校验
+2542: - DEV_VOTE_MAJORITY: 赞成票应超过半数
+2543: - DEV_ACTIVIST_2M: 申请书到确定积极分子应满2个月
+2544: """
+2545: from typing import List, Dict, Any, Set
+2546: from core.issue_builder import Issue, IssueSeverity, build_issue
+2547: from core.date_utils import calculate_age, date_diff_months, date_diff_years
+2548: def validate_development(
+2549: data: List[Dict[str, Any]],
+2550: enabled_rules: Set[str],
+2551: table_type_name: str = "学生发展对象备案表",
+2552: ) -> List[Issue]:
+2553: """
+2554: 对发展对象备案表数据进行校验。
+2555: """
+2556: issues = []
+2557: for i, row in enumerate(data):
+2558: row_idx = i + 1
+2559: name = row.get("姓名")
+2560: if not name:
+2561: continue
+2562: # --- 日期字段获取 ---
+2563: birth_date = row.get("_date_出生年月日")
+2564: apply_date = row.get("_date_入党申请书时间(年月日)")
+2565: activist_date = row.get("_date_确定为入党积极分子时间(年月日)")
+2566: # --- DEV_AGE_18: 递交入党申请书时须年满18周岁 ---
+2567: if "DEV_AGE_18" in enabled_rules and birth_date and apply_date:
+2568: age = calculate_age(birth_date, apply_date)
+2569: if age is not None and age < 18:
+2570: issues.append(build_issue(
+2571: row_idx, row, "出生年月日",
+2572: IssueSeverity.CRITICAL,
+2573: f"递交入党申请书时未满18周岁（实际年龄: {age}岁）",
+2574: suggestion="请核实出生日期和入党申请书时间",
+2575: rule_basis="根据实施细则，递交入党申请书时应年满18周岁",
+2576: rule_code="DEV_AGE_18",
+2577: table_type=table_type_name,
+2578: ))
+2579: # --- DEV_TRAIN_1Y: 积极分子培养须满1年以上 ---
+2580: # 发展对象表中没有"确定为发展对象时间"字段，用当前行的数据隐含
+2581: # 但我们能检查申请书到积极分子的时间
+2582: if "DEV_TRAIN_1Y" in enabled_rules and activist_date and apply_date:
+2583: # 积极分子培养须满1年的检查: 从积极分子时间到现在是否超过1年
+2584: # 在发展对象表中，这意味着从积极分子→发展对象应满1年
+2585: # 但发展对象表中没有明确的"确定为发展对象时间"字段
+2586: # 暂时用"积极分子时间距今"做提示
+2587: pass  # 后续根据实际需求细化
+2588: # --- DEV_ACTIVIST_2M: 申请书到确定积极分子应满2个月 ---
+2589: if "DEV_ACTIVIST_2M" in enabled_rules and apply_date and activist_date:
+2590: months = date_diff_months(apply_date, activist_date)
+2591: if months is not None and months < 2:
+2592: issues.append(build_issue(
+2593: row_idx, row, "确定为入党积极分子时间(年月日)",
+2594: IssueSeverity.WARNING,
+2595: f"从递交申请书到确定积极分子时间不足2个月（实际: {months}个月）",
+2596: suggestion="请确认日期是否正确",
+2597: rule_basis="从递交入党申请书到确定为入党积极分子一般应满2个月",
+2598: rule_code="DEV_ACTIVIST_2M",
+2599: table_type=table_type_name,
+2600: ))
+2601: # --- DEV_VOTE_LOGIC: 推荐票数逻辑校验 ---
+2602: if "DEV_VOTE_LOGIC" in enabled_rules:
+2603: total_voters = row.get("投票人数")
+2604: agree = row.get("赞成票数")
+2605: oppose = row.get("反对票数")
+2606: abstain = row.get("弃权票数")
+2607: if all(v is not None for v in [total_voters, agree, oppose, abstain]):
+2608: vote_sum = agree + oppose + abstain
+2609: if vote_sum != total_voters:
+2610: issues.append(build_issue(
+2611: row_idx, row, "投票人数",
+2612: IssueSeverity.CRITICAL,
+2613: f"投票人数({total_voters})≠赞成({agree})+反对({oppose})+弃权({abstain})={vote_sum}",
+2614: suggestion="请核对票数数据",
+2615: rule_basis="投票人数应等于赞成票+反对票+弃权票",
+2616: rule_code="DEV_VOTE_LOGIC",
+2617: table_type=table_type_name,
+2618: ))
+2619: else:
+2620: # 部分票数缺失
+2621: vote_fields = {"投票人数": total_voters, "赞成票数": agree,
+2622: "反对票数": oppose, "弃权票数": abstain}
+2623: has_any = any(v is not None for v in vote_fields.values())
+2624: if has_any:
+2625: missing = [k for k, v in vote_fields.items() if v is None]
+2626: if missing:
+2627: issues.append(build_issue(
+2628: row_idx, row, "投票人数",
+2629: IssueSeverity.WARNING,
+2630: f"票数字段不完整，缺少: {', '.join(missing)}",
+2631: suggestion="请补充所有票数字段",
+2632: table_type=table_type_name,
+2633: ))
+2634: # --- DEV_VOTE_MAJORITY: 赞成票应超过半数 ---
+2635: if "DEV_VOTE_MAJORITY" in enabled_rules:
+2636: total_voters = row.get("投票人数")
+2637: agree = row.get("赞成票数")
+2638: if total_voters is not None and agree is not None and total_voters > 0:
+2639: if agree <= total_voters / 2:
+2640: issues.append(build_issue(
+2641: row_idx, row, "赞成票数",
+2642: IssueSeverity.CRITICAL,
+2643: f"赞成票数({agree})未超过投票人数({total_voters})的半数",
+2644: suggestion="赞成票应超过投票人数的半数",
+2645: rule_basis="赞成人数应超过应到会有表决权正式党员的半数",
+2646: rule_code="DEV_VOTE_MAJORITY",
+2647: table_type=table_type_name,
+2648: ))
+2649: # --- 日期缺失提示 ---
+2650: date_check = {
+2651: "入党申请书时间(年月日)": apply_date,
+2652: "确定为入党积极分子时间(年月日)": activist_date,
+2653: }
+2654: for field_name, date_val in date_check.items():
+2655: raw = row.get(field_name)
+2656: if raw and date_val is None:
+2657: issues.append(build_issue(
+2658: row_idx, row, field_name,
+2659: IssueSeverity.WARNING,
+2660: f"日期格式无法解析: {raw}",
+2661: suggestion="请使用标准日期格式，如 2023-10-08",
+2662: table_type=table_type_name,
+2663: ))
+2664: elif not raw:
+2665: issues.append(build_issue(
+2666: row_idx, row, field_name,
+2667: IssueSeverity.WARNING,
+2668: f"{field_name}未填写",
+2669: suggestion="请补充填写",
+2670: table_type=table_type_name,
+2671: ))
+2672: # --- 必填字段检查 ---
+2673: for field_name in ["姓名", "性别"]:
+2674: if not row.get(field_name):
+2675: issues.append(build_issue(
+2676: row_idx, row, field_name,
+2677: IssueSeverity.WARNING,
+2678: f"{field_name}为必填项",
+2679: suggestion="请补充填写",
+2680: table_type=table_type_name,
+2681: ))
+2682: return issues
+2683: // === 文件: core\validators\development_validator.py 结束 ===
+2684: // === 文件: core\validators\full_member_validator.py 开始 ===
+2685: """
+2686: full_member_validator.py — 预备党员转正备案表校验器
+2687: 校验规则:
+2688: - FULL_PROBATION_1Y: 预备期一年后才能转正
+2689: - FULL_ID_FORMAT: 身份证号格式校验
+2690: """
+2691: from typing import List, Dict, Any, Set
+2692: from core.issue_builder import Issue, IssueSeverity, build_issue
+2693: from core.date_utils import date_diff_years, date_diff_months
+2694: from core.id_validator import validate_id_number
+2695: def validate_full_member(
+2696: data: List[Dict[str, Any]],
+2697: enabled_rules: Set[str],
+2698: table_type_name: str = "预备党员转正备案表",
+2699: ) -> List[Issue]:
+2700: issues = []
+2701: for i, row in enumerate(data):
+2702: row_idx = i + 1
+2703: name = row.get("姓名")
+2704: if not name:
+2705: continue
+2706: join_date = row.get("_date_入党时间（年月日）") or row.get("_date_入党时间(年月日)")
+2707: prob_end_date = row.get("_date_预备期满时间（年月日）") or row.get("_date_预备期满时间(年月日)")
+2708: full_date = row.get("_date_转正时间（年月日）") or row.get("_date_转正时间(年月日)")
+2709: id_number = row.get("身份证号")
+2710: if "FULL_ID_FORMAT" in enabled_rules and id_number:
+2711: id_result = validate_id_number(str(id_number))
+2712: if not id_result.is_valid:
+2713: for err in id_result.errors:
+2714: issues.append(build_issue(
+2715: row_idx, row, "身份证号",
+2716: IssueSeverity.CRITICAL,
+2717: err,
+2718: suggestion="请核实身份证号",
+2719: rule_basis="身份证号应为18位，格式合法，校验位正确",
+2720: rule_code="FULL_ID_FORMAT",
+2721: table_type=table_type_name,
+2722: ))
+2723: if "FULL_PROBATION_1Y" in enabled_rules and join_date and full_date:
+2724: years = date_diff_years(join_date, full_date)
+2725: months = date_diff_months(join_date, full_date)
+2726: if years is not None and years < 1.0:
+2727: issues.append(build_issue(
+2728: row_idx, row, "转正时间（年月日）",
+2729: IssueSeverity.CRITICAL,
+2730: f"预备期不足1年（实际: {months}个月）",
+2731: suggestion="请核实入党时间和转正时间",
+2732: rule_basis="预备党员预备期为一年，从支部大会通过其为预备党员之日算起",
+2733: rule_code="FULL_PROBATION_1Y",
+2734: table_type=table_type_name,
+2735: ))
+2736: date_fields_check = {
+2737: "入党时间（年月日）": (row.get("入党时间（年月日）") or row.get("入党时间(年月日)"), join_date),
+2738: "转正时间（年月日）": (row.get("转正时间（年月日）") or row.get("转正时间(年月日)"), full_date),
+2739: }
+2740: for field_name, (raw, parsed) in date_fields_check.items():
+2741: if raw and parsed is None:
+2742: issues.append(build_issue(
+2743: row_idx, row, field_name,
+2744: IssueSeverity.WARNING,
+2745: f"日期格式无法解析: {raw}",
+2746: suggestion="请使用标准日期格式，如 2023-10-08",
+2747: table_type=table_type_name,
+2748: ))
+2749: elif not raw:
+2750: issues.append(build_issue(
+2751: row_idx, row, field_name,
+2752: IssueSeverity.WARNING,
+2753: f"{field_name}未填写",
+2754: suggestion="请补充填写",
+2755: table_type=table_type_name,
+2756: ))
+2757: return issues
+2758: // === 文件: core\validators\full_member_validator.py 结束 ===
+2759: // === 文件: core\validators\probationary_validator.py 开始 ===
+2760: """
+2761: probationary_validator.py — 预备党员备案表校验器
+2762: 校验规则:
+2763: - PRE_AGE_18: 递交入党申请书时须年满18周岁
+2764: - PRE_TRAIN_1Y: 积极分子到发展对象须满1年以上
+2765: - PRE_DEV_2M: 确定发展对象到入党应满2个月
+2766: - PRE_ACTIVIST_2M: 申请书到确定积极分子应满2个月
+2767: - PRE_ID_FORMAT: 身份证号格式校验
+2768: - PRE_ID_BIRTH: 身份证号与出生日期一致性
+2769: """
+2770: from typing import List, Dict, Any, Set
+2771: from core.issue_builder import Issue, IssueSeverity, build_issue
+2772: from core.date_utils import calculate_age, date_diff_months, date_diff_years
+2773: from core.id_validator import validate_id_number, extract_birth_date
+2774: def validate_probationary(
+2775: data: List[Dict[str, Any]],
+2776: enabled_rules: Set[str],
+2777: table_type_name: str = "学生预备党员备案表",
+2778: ) -> List[Issue]:
+2779: """
+2780: 对预备党员备案表数据进行校验。
+2781: """
+2782: issues = []
+2783: for i, row in enumerate(data):
+2784: row_idx = i + 1
+2785: name = row.get("姓名")
+2786: if not name:
+2787: continue
+2788: # --- 日期字段获取 ---
+2789: # 预备党员表用的是全角括号字段名
+2790: apply_date = (row.get("_date_入党申请书时间（年月日）")
+2791: or row.get("_date_入党申请书时间(年月日)"))
+2792: activist_date = (row.get("_date_确定为入党积极分子时间（年月日）")
+2793: or row.get("_date_确定为入党积极分子时间(年月日)"))
+2794: dev_date = (row.get("_date_确定为发展对象时间（年月日）")
+2795: or row.get("_date_确定为发展对象时间(年月日)"))
+2796: join_date = (row.get("_date_入党时间（年月日）")
+2797: or row.get("_date_入党时间(年月日)"))
+2798: # 身份证号
+2799: id_number = row.get("身份证号")
+2800: # --- PRE_ID_FORMAT: 身份证号格式校验 ---
+2801: if "PRE_ID_FORMAT" in enabled_rules and id_number:
+2802: id_result = validate_id_number(str(id_number))
+2803: if not id_result.is_valid:
+2804: for err in id_result.errors:
+2805: issues.append(build_issue(
+2806: row_idx, row, "身份证号",
+2807: IssueSeverity.CRITICAL,
+2808: err,
+2809: suggestion="请核实身份证号",
+2810: rule_basis="身份证号应为18位，格式合法，校验位正确",
+2811: rule_code="PRE_ID_FORMAT",
+2812: table_type=table_type_name,
+2813: ))
+2814: # --- PRE_ID_BIRTH: 身份证号与出生日期一致性 ---
+2815: if "PRE_ID_BIRTH" in enabled_rules and id_number:
+2816: id_birth = extract_birth_date(str(id_number))
+2817: # 预备党员表中没有单独的出生年月日字段，但可从身份证提取
+2818: # 此处记录提取的出生日期供其他校验使用
+2819: if id_birth:
+2820: row["_id_birth_date"] = id_birth
+2821: # --- PRE_AGE_18: 递交入党申请书时须年满18周岁 ---
+2822: if "PRE_AGE_18" in enabled_rules and apply_date:
+2823: # 从身份证提取出生日期
+2824: birth_date = row.get("_id_birth_date")
+2825: if not birth_date and id_number:
+2826: birth_date = extract_birth_date(str(id_number))
+2827: if birth_date:
+2828: age = calculate_age(birth_date, apply_date)
+2829: if age is not None and age < 18:
+2830: issues.append(build_issue(
+2831: row_idx, row, "入党申请书时间（年月日）",
+2832: IssueSeverity.CRITICAL,
+2833: f"递交入党申请书时未满18周岁（实际年龄: {age}岁）",
+2834: suggestion="请核实身份证号和入党申请书时间",
+2835: rule_basis="根据实施细则，递交入党申请书时应年满18周岁",
+2836: rule_code="PRE_AGE_18",
+2837: table_type=table_type_name,
+2838: ))
+2839: # --- PRE_ACTIVIST_2M: 申请书到确定积极分子应满2个月 ---
+2840: if "PRE_ACTIVIST_2M" in enabled_rules and apply_date and activist_date:
+2841: months = date_diff_months(apply_date, activist_date)
+2842: if months is not None and months < 2:
+2843: issues.append(build_issue(
+2844: row_idx, row, "确定为入党积极分子时间（年月日）",
+2845: IssueSeverity.WARNING,
+2846: f"从递交申请书到确定积极分子时间不足2个月（实际: {months}个月）",
+2847: suggestion="请确认日期是否正确",
+2848: rule_basis="从递交入党申请书到确定为入党积极分子一般应满2个月",
+2849: rule_code="PRE_ACTIVIST_2M",
+2850: table_type=table_type_name,
+2851: ))
+2852: # --- PRE_TRAIN_1Y: 积极分子到发展对象须满1年以上 ---
+2853: if "PRE_TRAIN_1Y" in enabled_rules and activist_date and dev_date:
+2854: years = date_diff_years(activist_date, dev_date)
+2855: if years is not None and years < 1.0:
+2856: months = date_diff_months(activist_date, dev_date)
+2857: issues.append(build_issue(
+2858: row_idx, row, "确定为发展对象时间（年月日）",
+2859: IssueSeverity.CRITICAL,
+2860: f"积极分子到发展对象培养时间不足1年（实际: {months}个月）",
+2861: suggestion="请核实确定积极分子时间和确定发展对象时间",
+2862: rule_basis="根据实施细则，入党积极分子经一年以上培养教育和考察后方可确定为发展对象",
+2863: rule_code="PRE_TRAIN_1Y",
+2864: table_type=table_type_name,
+2865: ))
+2866: # --- PRE_DEV_2M: 确定发展对象到入党应满2个月 ---
+2867: if "PRE_DEV_2M" in enabled_rules and dev_date and join_date:
+2868: months = date_diff_months(dev_date, join_date)
+2869: if months is not None and months < 2:
+2870: issues.append(build_issue(
+2871: row_idx, row, "入党时间（年月日）",
+2872: IssueSeverity.WARNING,
+2873: f"确定发展对象到入党时间不足2个月（实际: {months}个月）",
+2874: suggestion="请确认日期是否正确",
+2875: rule_basis="确定为发展对象到入党（支部大会通过）一般应满2个月",
+2876: rule_code="PRE_DEV_2M",
+2877: table_type=table_type_name,
+2878: ))
+2879: # --- 日期缺失提示 ---
+2880: date_fields_check = {
+2881: "入党申请书时间（年月日）": (row.get("入党申请书时间（年月日）") or row.get("入党申请书时间(年月日)"), apply_date),
+2882: "确定为入党积极分子时间（年月日）": (row.get("确定为入党积极分子时间（年月日）") or row.get("确定为入党积极分子时间(年月日)"), activist_date),
+2883: "确定为发展对象时间（年月日）": (row.get("确定为发展对象时间（年月日）") or row.get("确定为发展对象时间(年月日)"), dev_date),
+2884: "入党时间（年月日）": (row.get("入党时间（年月日）") or row.get("入党时间(年月日)"), join_date),
+2885: }
+2886: for field_name, (raw, parsed) in date_fields_check.items():
+2887: if raw and parsed is None:
+2888: issues.append(build_issue(
+2889: row_idx, row, field_name,
+2890: IssueSeverity.WARNING,
+2891: f"日期格式无法解析: {raw}",
+2892: suggestion="请使用标准日期格式，如 2023-10-08",
+2893: table_type=table_type_name,
+2894: ))
+2895: elif not raw:
+2896: issues.append(build_issue(
+2897: row_idx, row, field_name,
+2898: IssueSeverity.WARNING,
+2899: f"{field_name}未填写",
+2900: suggestion="请补充填写",
+2901: table_type=table_type_name,
+2902: ))
+2903: # --- 身份证号缺失 ---
+2904: if not id_number:
+2905: issues.append(build_issue(
+2906: row_idx, row, "身份证号",
+2907: IssueSeverity.WARNING,
+2908: "身份证号未填写",
+2909: suggestion="请补充填写18位身份证号",
+2910: table_type=table_type_name,
+2911: ))
+2912: return issues
+2913: // === 文件: core\validators\probationary_validator.py 结束 ===
+2914: // === 文件: core\validators\__init__.py 开始 ===
+2915: # validators — 按表类型的校验器
+2916: // === 文件: core\validators\__init__.py 结束 ===
+2917: // === 文件: infra\logger.py 开始 ===
+2918: """
+2919: logger.py — 统一日志封装
+2920: 基于 Python logging 模块，提供统一的日志输出。
+2921: """
+2922: import logging
+2923: import os
+2924: from datetime import datetime
+2925: LOG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "logs")
+2926: def setup_logger(name: str = "partycheck", level=logging.INFO) -> logging.Logger:
+2927: """
+2928: 设置日志记录器。
+2929: Args:
+2930: name: 日志记录器名称
+2931: level: 日志级别
+2932: Returns:
+2933: Logger 实例
+2934: """
+2935: logger = logging.getLogger(name)
+2936: if logger.handlers:
+2937: return logger
+2938: logger.setLevel(level)
+2939: # 控制台输出
+2940: console_handler = logging.StreamHandler()
+2941: console_handler.setLevel(level)
+2942: console_format = logging.Formatter(
+2943: "[%(asctime)s] [%(levelname)s] %(message)s",
+2944: datefmt="%Y-%m-%d %H:%M:%S"
+2945: )
+2946: console_handler.setFormatter(console_format)
+2947: logger.addHandler(console_handler)
+2948: # 文件输出
+2949: os.makedirs(LOG_DIR, exist_ok=True)
+2950: today = datetime.now().strftime("%Y-%m-%d")
+2951: log_file = os.path.join(LOG_DIR, f"partycheck_{today}.log")
+2952: file_handler = logging.FileHandler(log_file, encoding="utf-8")
+2953: file_handler.setLevel(level)
+2954: file_format = logging.Formatter(
+2955: "[%(asctime)s] [%(levelname)s] [%(module)s] %(message)s",
+2956: datefmt="%Y-%m-%d %H:%M:%S"
+2957: )
+2958: file_handler.setFormatter(file_format)
+2959: logger.addHandler(file_handler)
+2960: return logger
+2961: # 全局 logger 实例
+2962: logger = setup_logger()
+2963: // === 文件: infra\logger.py 结束 ===
+2964: // === 文件: infra\__init__.py 开始 ===
+2965: # infra — 基础设施层
+2966: // === 文件: infra\__init__.py 结束 ===
+2967: // === 文件: infra\config\field_aliases.json 开始 ===
+2968: {
+2969: "field_aliases": {
+2970: "身份证号码": "身份证号",
+2971: "身份证": "身份证号",
+2972: "班级名称": "班级",
+2973: "所在学院": "学院",
+2974: "学院名称": "学院",
+2975: "所在班级": "班级",
+2976: "所属党支部": "所属支部",
+2977: "党支部": "所属支部",
+2978: "党支部名称": "所属支部",
+2979: "出生日期": "出生年月日",
+2980: "出生年月": "出生年月日",
+2981: "总 人 数": "总人数",
+2982: "总　人　数": "总人数",
+2983: "入党申请书时间（年月日）": "入党申请书时间(年月日)",
+2984: "确定为入党积极分子时间（年月日）": "确定为入党积极分子时间(年月日)",
+2985: "确定为发展对象时间（年月日）": "确定为发展对象时间(年月日)",
+2986: "入党时间（年月日）": "入党时间(年月日)",
+2987: "入党时间": "入党时间(年月日)",
+2988: "推优情况": "推荐情况",
+2989: "学历层次": "本科/硕士研究生/博士研究生",
+2990: "学历": "本科/硕士研究生/博士研究生",
+2991: "培养层次": "本科/硕士研究生/博士研究生",
+2992: "入党申请书日期": "入党申请书时间(年月日)",
+2993: "申请书时间": "入党申请书时间(年月日)",
+2994: "确定积极分子时间": "确定为入党积极分子时间(年月日)",
+2995: "积极分子时间": "确定为入党积极分子时间(年月日)",
+2996: "确定发展对象时间": "确定为发展对象时间(年月日)",
+2997: "发展对象时间": "确定为发展对象时间(年月日)"
+2998: }
+2999: }
+3000: // === 文件: infra\config\field_aliases.json 结束 ===

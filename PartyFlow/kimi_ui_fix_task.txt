@@ -1,0 +1,69 @@
+你已获得"继续"授权，直接执行，不要等待交互确认。
+
+## 任务：修复 PartyFlow UI 三处文件
+
+参考截图（正确样式）：
+C:\Users\Administrator\Documents\ruanzhu\PartyFlow\partycheck\screenshots_rich\06_dashboard_rich.png
+
+---
+
+### 文件1: C:\Users\Administrator\Documents\ruanzhu\PartyFlow\partycheck\ui\theme.qss
+
+**改动A**：在 QFrame#stat_card { ... } 主块里，把 border 相关属性换成：
+    border: 1px solid #e8e8e8;
+    border-top: 3px solid #8B1A1A;
+（删掉原有的 border: 1px solid #e2e8f0; 这一行，加上上面两行）
+
+**改动B**：删除以下所有 variant 选择器（整个块全删）：
+    QFrame#stat_card[variant="red"] { ... }
+    QFrame#stat_card[variant="blue"] { ... }
+    QFrame#stat_card[variant="green"] { ... }
+    QFrame#stat_card[variant="amber"] { ... }
+    QFrame#stat_card[variant="purple"] { ... }
+
+**改动C**：QPushButton#nav_btn[active="true"] 整块改为：
+    QPushButton#nav_btn[active="true"] {
+        background-color: rgba(0,0,0,0.2);
+        color: #ffffff;
+        font-weight: bold;
+        border-left: 3px solid #ffffff;
+        padding-left: 13px;
+        border-radius: 6px;
+    }
+
+---
+
+### 文件2: C:\Users\Administrator\Documents\ruanzhu\PartyFlow\partycheck\ui\pages\dashboard_page.py
+
+把文件中所有 StatCard(...) 调用，第3个参数（图标emoji）和第4个参数（variant字符串）都改为空字符串 ''。
+
+例如：
+    StatCard("今日处理次数", "0", "🔄", "red")
+改为：
+    StatCard("今日处理次数", "0", "", "")
+
+同样处理所有 card_today_runs / card_today_records / card_today_issues / card_today_exports /
+card_total_runs / card_total_records / card_total_issues / card_total_exports 这些 StatCard 调用。
+
+---
+
+### 文件3: C:\Users\Administrator\Documents\ruanzhu\PartyFlow\partycheck\ui\main_window.py
+
+找到这行（大约在第100行附近）：
+    sep.setStyleSheet("background-color: #1e293b;")
+改为：
+    sep.setStyleSheet("background-color: rgba(255,255,255,0.2);")
+
+---
+
+## 硬约束
+- 只允许修改以上三个文件的以上指定内容
+- 不得修改任何后端逻辑：validators/ infra/ core/ app/ 目录
+- 不得修改 stage_flow_widget.py、member_stage_panel.py、rules_page.py 等
+- 遇到找不到目标内容时，单条标记 BLOCKED 并继续
+
+## 输出格式（仅输出以下四段）
+STEP-PLAN: <列出计划>
+STEP-EXECUTED: <实际执行了什么，每个文件每处改动列出来>
+STEP-CHECK: <验证每个文件已正确修改>
+BLOCKERS: <如有问题则说明，否则写 无>

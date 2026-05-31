@@ -1,0 +1,22 @@
+{
+  "name": "mh-party-activist",
+  "version": "1.0.0",
+  "private": true,
+  "description": "学生入党积极分子备案管理系统",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:web\"",
+    "dev:server": "npm run dev -w @mh/server",
+    "dev:web": "npm run dev -w @mh/web",
+    "build": "npm run build -w @mh/shared && npm run build -w @mh/server && npm run build -w @mh/web",
+    "db:migrate": "npm run db:migrate -w @mh/server",
+    "db:generate": "npm run db:generate -w @mh/server",
+    "db:seed": "npm run db:seed -w @mh/server"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "typescript": "^5.4.2"
+  }
+}

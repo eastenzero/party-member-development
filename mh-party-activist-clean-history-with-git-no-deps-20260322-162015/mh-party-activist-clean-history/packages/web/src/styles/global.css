@@ -1,0 +1,208 @@
+:root {
+  --primary-color: #C8102E; /* Deep Reference Red */
+  --primary-dark: #8A0B20;
+  --accent-gold: #D4AF37;
+  --light-bg: #F5F7FA;
+  --text-dark: #333333;
+  --text-muted: #666666;
+  --white: #FFFFFF;
+  --border-color: #E2E8F0;
+  --shadow-sm: 0 2px 4px rgba(0,0,0,0.05);
+  --shadow-md: 0 4px 6px rgba(0,0,0,0.05), 0 10px 15px rgba(0,0,0,0.1);
+  --shadow-hover: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04);
+  --transition: all 0.3s ease;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Microsoft YaHei', sans-serif;
+  background-color: var(--light-bg);
+  color: var(--text-dark);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Base App Layout */
+.ant-layout {
+  background-color: var(--light-bg) !important;
+}
+
+.ant-layout-content {
+  margin: 24px;
+  background-color: transparent !important;
+  padding: 0 !important;
+}
+
+/* Header Override */
+.gov-header {
+  background: var(--primary-color) !important;
+  background-image: linear-gradient(90deg, var(--primary-dark) 0%, var(--primary-color) 100%) !important;
+  padding: 0 30px !important;
+  display: flex !important;
+  align-items: center !important;
+  box-shadow: var(--shadow-md) !important;
+  position: relative;
+  z-index: 100;
+  height: 72px !important;
+}
+
+/* Sider Override */
+.gov-sider {
+  box-shadow: var(--shadow-sm);
+  z-index: 10;
+  border-right: 1px solid var(--border-color) !important;
+}
+.gov-sider .ant-menu {
+  padding: 16px 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* Page Containers */
+.page-container {
+  background: var(--white);
+  padding: 30px;
+  border-radius: 4px;
+  min-height: calc(100vh - 72px - 48px);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
+}
+
+.page-title {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--primary-color);
+  margin-bottom: 30px;
+  position: relative;
+  display: inline-block;
+  padding-bottom: 12px;
+  border-left: none;
+}
+
+.page-title::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 40px;
+  height: 4px;
+  background-color: var(--primary-color);
+}
+
+/* Dashboard Styles */
+.dashboard-container {
+  min-height: calc(100vh - 72px - 48px);
+}
+
+.dashboard-header {
+  margin-bottom: 24px;
+  background: var(--white);
+  padding: 30px;
+  border-radius: 4px;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
+  border-left: 6px solid var(--primary-color);
+}
+
+.dashboard-title {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--primary-dark);
+  margin-bottom: 8px;
+}
+
+.dashboard-subtitle {
+  font-size: 15px;
+  color: var(--text-muted);
+}
+
+/* Government Style Statistic Cards */
+.gov-stat-card {
+  background: var(--white);
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  transition: var(--transition);
+  border: 1px solid var(--border-color);
+  border-top: 4px solid var(--primary-color);
+}
+
+.gov-stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-hover);
+}
+
+.gov-stat-card .ant-card-body {
+  padding: 30px 24px;
+}
+
+.gov-stat-card .ant-statistic-title {
+  color: var(--text-muted) !important;
+  font-size: 15px;
+  margin-bottom: 12px;
+  font-weight: 500;
+}
+
+.gov-stat-card .ant-statistic-content-value {
+  font-size: 38px;
+  font-weight: 700;
+  color: var(--primary-dark);
+}
+
+.gov-stat-card .ant-statistic-content-prefix {
+  margin-right: 12px;
+  font-size: 24px;
+}
+
+.gov-stat-card.accent-1 { border-top-color: #C8102E; }
+.gov-stat-card.accent-2 { border-top-color: #D4AF37; } /* Gold */
+.gov-stat-card.accent-3 { border-top-color: #8A0B20; } /* Darker Red */
+.gov-stat-card.accent-4 { border-top-color: #E23D28; } /* Lighter Red */
+
+/* Chart Cards */
+.chart-card-wrapper {
+  border-radius: 4px;
+  box-shadow: var(--shadow-sm) !important;
+  border: 1px solid var(--border-color);
+  transition: var(--transition);
+  background: var(--white);
+}
+
+.chart-card-wrapper:hover {
+  box-shadow: var(--shadow-hover) !important;
+}
+
+.chart-card-wrapper .ant-card-body {
+  padding: 24px;
+}
+
+/* Legacy styles for safety if other pages still use them */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.stat-card {
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-top: 4px solid var(--primary-color);
+  border-radius: 4px;
+  padding: 20px;
+  color: var(--text-dark);
+  box-shadow: var(--shadow-sm);
+}
+.stat-card-title {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+.stat-card-value {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--primary-dark);
+}

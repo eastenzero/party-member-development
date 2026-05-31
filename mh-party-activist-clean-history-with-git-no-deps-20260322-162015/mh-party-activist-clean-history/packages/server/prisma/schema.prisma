@@ -1,0 +1,52 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model PartyActivist {
+  id                 Int       @id @default(autoincrement())
+  serialNo           Int?      @map("serial_no")
+  stage              String    @default("ACTIVIST")
+  name               String
+  gender             String
+  birthDate          DateTime  @map("birth_date")
+  ethnicity          String
+  nativePlace        String    @map("native_place")
+  major              String
+  grade              Int
+  classNo            String    @map("class_no")
+  educationLevel     String    @map("education_level")
+  position           String?
+  applicationDate    DateTime  @map("application_date")
+  activistDate       DateTime  @map("activist_date")
+  trainingScore      Int?      @map("training_score")
+  ageAtApplication   Int?      @map("age_at_application")
+  monthsToActivist   Int?      @map("months_to_activist")
+  validationStatus   String?   @map("validation_status")
+  validationMessages String?   @map("validation_messages")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+  isTestData         Boolean   @default(false) @map("is_test_data")
+  
+  approvalStatus     String    @default("DRAFT") @map("approval_status")
+  approvalRecords    ApprovalRecord[]
+
+  @@map("party_activist")
+}
+
+model ApprovalRecord {
+  id          Int      @id @default(autoincrement())
+  activistId  Int      @map("activist_id")
+  action      String
+  comment     String?
+  approver    String
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  activist    PartyActivist @relation(fields: [activistId], references: [id], onDelete: Cascade)
+
+  @@map("approval_record")
+}

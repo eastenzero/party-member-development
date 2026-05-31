@@ -1,0 +1,2990 @@
+0001: # === 文件: app/__init__.py 开始 ===
+0002: # app — 应用服务层
+0003: # === 文件: app/__init__.py 结束 ===
+0004: # === 文件: app/export_service.py 开始 ===
+0005: """
+0006: export_service.py — 导出服务
+0007: 导出问题清单 / 规范化表 / 带标记表 / 拆分子表。
+0008: """
+0009: import os
+0010: from typing import Optional, List
+0011: from dataclasses import dataclass, field
+0012: from datetime import date
+0013: from app.validation_service import ValidationResult
+0014: from core.splitter import split_by_college, split_by_class, split_by_branch
+0015: from infra.excel.writer import write_data_to_excel
+0016: from infra.excel.marker import write_marked_excel
+0017: from infra.excel.exporter import export_split_tables
+0018: from infra.logger import logger
+0019: @dataclass
+0020: class ExportResult:
+0021:     """导出结果"""
+0022:     success: bool = True
+0023:     files: List[str] = field(default_factory=list)
+0024:     message: str = ""
+0025: class ExportService:
+0026:     """导出服务"""
+0027:     def export_all(self, val_result: ValidationResult, output_dir: str) -> ExportResult:
+0028:         """
+0029:         导出所有结果。
+0030:         Args:
+0031:             val_result: 校验结果
+0032:             output_dir: 输出目录
+0033:         Returns:
+0034:             ExportResult
+0035:         """
+0036:         result = ExportResult()
+0037:         os.makedirs(output_dir, exist_ok=True)
+0038:         today = date.today().strftime("%Y-%m-%d")
+0039:         logger.info(f"开始导出到: {output_dir}")
+0040:         # 过滤掉内部字段
+0041:         def clean_row(row):
+0042:             return {k: v for k, v in row.items() if not k.startswith("_")}
+0043:         clean_data = [clean_row(r) for r in val_result.normalized_data]
+0044:         # 1. 导出规范化后的数据
+0045:         norm_file = os.path.join(output_dir, 
+0046:     f"规范化数据_{val_result.table_type_name}_{today}.xlsx")
+0047:         if write_data_to_excel(clean_data, norm_file, title=val_result.table_type_name):
+0048:             result.files.append(norm_file)
+0049:             logger.info(f"已导出规范化数据: {norm_file}")
+0050:         # 2. 导出带异常标记的数据
+0051:         marked_file = os.path.join(output_dir, 
+0052:     f"校验结果_{val_result.table_type_name}_{today}.xlsx")
+0053:         if write_marked_excel(clean_data, val_result.issues, marked_file, 
+0054:     title=val_result.table_type_name):
+0055:             result.files.append(marked_file)
+0056:             logger.info(f"已导出校验结果: {marked_file}")
+0057:         # 3. 导出问题清单
+0058:         if val_result.issue_collection and val_result.issue_collection.total > 0:
+0059:             issue_data = val_result.issue_collection.to_issue_list_data()
+0060:             issue_file = os.path.join(output_dir, 
+0061:     f"问题清单_{val_result.table_type_name}_{today}.xlsx")
+0062:             issue_columns = ["行号", "姓名", "所属学院/班级", "表格类型",
+0063:                            "异常字段", "原始值", "异常级别", "异常原因", "修改建议", "规则依据"]
+0064:             if write_data_to_excel(issue_data, issue_file, title="问题清单", 
+0065:     columns=issue_columns):
+0066:                 result.files.append(issue_file)
+0067:                 logger.info(f"已导出问题清单: {issue_file}")
+0068:         result.message = f"已导出 {len(result.files)} 个文件到 {output_dir}"
+0069:         logger.info(result.message)
+0070:         return result
+0071:     def export_split(
+0072:         self,
+0073:         val_result: ValidationResult,
+0074:         output_dir: str,
+0075:         dimension: str = "college",
+0076:     ) -> ExportResult:
+0077:         """
+0078:         按维度拆分并导出。
+0079:         Args:
+0080:             val_result: 校验结果
+0081:             output_dir: 输出目录
+0082:             dimension: 拆分维度 (college / class / branch)
+0083:         Returns:
+0084:             ExportResult
+0085:         """
+0086:         result = ExportResult()
+0087:         # 过滤内部字段
+0088:         clean_data = [{k: v for k, v in r.items() if not k.startswith("_")}
+0089:                       for r in val_result.normalized_data]
+0090:         # 拆分
+0091:         if dimension == "college":
+0092:             split_result = split_by_college(clean_data)
+0093:         elif dimension == "class":
+0094:             split_result = split_by_class(clean_data)
+0095:         elif dimension == "branch":
+0096:             split_result = split_by_branch(clean_data)
+0097:         else:
+0098:             result.success = False
+0099:             result.message = f"不支持的拆分维度: {dimension}"
+0100:             return result
+0101:         logger.info(f"按{split_result.dimension}拆分为 {split_result.group_count} 组")
+0102:         # 导出
+0103:         split_dir = os.path.join(output_dir, f"拆分导出_{split_result.dimension}")
+0104:         export_result = export_split_tables(
+0105:             split_result.groups,
+0106:             split_dir,
+0107:             table_type_name=val_result.table_type_name,
+0108:             dimension_name=split_result.dimension,
+0109:         )
+0110:         result.files = export_result.files_created
+0111:         result.success = export_result.success
+0112:         result.message = export_result.message
+0113:         return result
+0114: # === 文件: app/export_service.py 结束 ===
+0115: # === 文件: app/import_service.py 开始 ===
+0116: """
+0117: import_service.py — 导入服务
+0118: 接收文件路径 → 调用模板识别 → 读取 Excel → 返回结构化数据。
+0119: """
+0120: import os
+0121: import shutil
+0122: from datetime import datetime
+0123: from typing import Optional, List, Dict, Any
+0124: from dataclasses import dataclass, field
+0125: from infra.excel.reader import auto_detect_and_read
+0126: from core.template_detector import detect_template, DetectionResult
+0127: from core.field_mapper import map_headers
+0128: from infra.logger import logger
+0129: @dataclass
+0130: class ImportResult:
+0131:     """导入结果"""
+0132:     success: bool = False
+0133:     file_path: str = ""
+0134:     file_name: str = ""
+0135:     table_type: str = ""  # activist / development / probationary
+0136:     table_type_name: str = ""  # 中文名
+0137:     record_count: int = 0
+0138:     data: List[Dict[str, Any]] = field(default_factory=list)
+0139:     headers: List[str] = field(default_factory=list)
+0140:     detection: Optional[DetectionResult] = None
+0141:     message: str = ""
+0142: class ImportService:
+0143:     """导入服务"""
+0144:     def import_file(self, file_path: str) -> ImportResult:
+0145:         """
+0146:         导入单个 Excel 文件。
+0147:         Args:
+0148:             file_path: Excel 文件路径
+0149:         Returns:
+0150:             ImportResult
+0151:         """
+0152:         result = ImportResult(file_path=file_path)
+0153:         result.file_name = os.path.basename(file_path)
+0154:         logger.info(f"开始导入文件: {result.file_name}")
+0155:         # 0. 自动备份原始文件
+0156:         try:
+0157:             self._backup_file(file_path)
+0158:         except Exception as e:
+0159:             logger.warning(f"备份失败（不影响导入）: {e}")
+0160:         # 1. 读取 Excel
+0161:         try:
+0162:             read_result = auto_detect_and_read(file_path)
+0163:         except PermissionError:
+0164:             result.message = f"文件已被其他程序占用，请关闭后重试: {result.file_name}"
+0165:             logger.error(result.message)
+0166:             return result
+0167:         except UnicodeDecodeError:
+0168:             result.message = f"文件编码异常，请确认是否为标准 Excel 文件: {result.file_name}"
+0169:             logger.error(result.message)
+0170:             return result
+0171:         except Exception as e:
+0172:             result.message = f"文件读取失败: {str(e)}"
+0173:             logger.error(result.message)
+0174:             return result
+0175:         if not read_result.success:
+0176:             result.message = read_result.message
+0177:             logger.error(f"读取失败: {read_result.message}")
+0178:             return result
+0179:         logger.info(f"读取成功: {len(read_result.data)} 行, 表头: {[h for h in 
+0180:     read_result.headers if h]}")
+0181:         # 2. 字段映射
+0182:         mapped_headers, mapping_log, _ = map_headers(read_result.headers)
+0183:         if mapping_log:
+0184:             logger.info(f"字段映射: {mapping_log}")
+0185:         # 对数据也做字段映射
+0186:         mapped_data = []
+0187:         for row in read_result.data:
+0188:             new_row = {}
+0189:             for k, v in row.items():
+0190:                 mapped_key = mapping_log.get(k, k) if k else k
+0191:                 new_row[mapped_key] = v
+0192:             mapped_data.append(new_row)
+0193:         # 3. 模板识别
+0194:         detection = detect_template(
+0195:             read_result.title_text,
+0196:             mapped_headers,
+0197:             read_result.sub_headers
+0198:         )
+0199:         result.detection = detection
+0200:         if not detection.table_type:
+0201:             result.message = detection.message
+0202:             logger.warning(f"模板识别失败: {detection.message}")
+0203:             return result
+0204:         result.table_type = detection.table_type
+0205:         result.table_type_name = detection.table_name
+0206:         result.headers = mapped_headers
+0207:         result.data = mapped_data
+0208:         result.record_count = len(mapped_data)
+0209:         result.success = True
+0210:         result.message = detection.message
+0211:         logger.info(f"识别结果: {detection.table_name} (置信度: {detection.confidence:.0%})")
+0212:         logger.info(f"匹配字段: {len(detection.matched_fields)}, "
+0213:                     f"缺失字段: {len(detection.missing_fields)}, "
+0214:                     f"多余字段: {len(detection.extra_fields)}")
+0215:         return result
+0216:     @staticmethod
+0217:     def _backup_file(file_path: str):
+0218:         """自动备份原始文件"""
+0219:         backup_dir = os.path.join(
+0220:             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+0221:             "data", "backups"
+0222:         )
+0223:         os.makedirs(backup_dir, exist_ok=True)
+0224:         filename = os.path.basename(file_path)
+0225:         name, ext = os.path.splitext(filename)
+0226:         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+0227:         backup_name = f"{name}_{timestamp}{ext}"
+0228:         backup_path = os.path.join(backup_dir, backup_name)
+0229:         shutil.copy2(file_path, backup_path)
+0230:         logger.info(f"已备份: {backup_path}")
+0231: # === 文件: app/import_service.py 结束 ===
+0232: # === 文件: app/rule_config_service.py 开始 ===
+0233: """
+0234: rule_config_service.py — 规则配置服务
+0235: 提供规则的增删改查接口。
+0236: """
+0237: import json
+0238: import os
+0239: from typing import List, Dict, Optional
+0240: from infra.db.sqlite_client import SQLiteClient
+0241: from infra.db.rules_repository import RulesRepository
+0242: CONFIG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
+0243:     "infra", "config")
+0244: class RuleConfigService:
+0245:     """规则配置服务"""
+0246:     def __init__(self, db_client: Optional[SQLiteClient] = None):
+0247:         self.db = db_client or SQLiteClient()
+0248:         self.repo = RulesRepository(self.db)
+0249:     def init_default_rules(self):
+0250:         """从 JSON 配置初始化默认规则到数据库"""
+0251:         config_path = os.path.join(CONFIG_DIR, "rules.json")
+0252:         with open(config_path, "r", encoding="utf-8") as f:
+0253:             rules_data = json.load(f)
+0254:         for rule in rules_data:
+0255:             self.repo.upsert_rule(rule)
+0256:     def get_all_rules(self) -> List[Dict]:
+0257:         """获取所有规则"""
+0258:         return self.repo.get_all_rules()
+0259:     def get_rules_by_type(self, table_type: str) -> List[Dict]:
+0260:         """获取指定类型的规则"""
+0261:         return self.repo.get_rules_by_type(table_type)
+0262:     def update_rule(self, rule_data: Dict) -> int:
+0263:         """更新规则"""
+0264:         return self.repo.upsert_rule(rule_data)
+0265:     def toggle_rule(self, rule_code: str, enabled: bool):
+0266:         """启用/禁用规则"""
+0267:         self.repo.toggle_rule(rule_code, enabled)
+0268:     def reset_to_defaults(self):
+0269:         """重置为默认规则"""
+0270:         self.init_default_rules()
+0271: # === 文件: app/rule_config_service.py 结束 ===
+0272: # === 文件: app/stats_service.py 开始 ===
+0273: """
+0274: stats_service.py — 统计服务
+0275: 提供累计统计、趋势数据等。
+0276: """
+0277: from typing import Dict, List, Optional
+0278: from infra.db.sqlite_client import SQLiteClient
+0279: from infra.db.log_repository import LogRepository
+0280: from infra.db.stats_repository import StatsRepository
+0281: class StatsService:
+0282:     """统计服务"""
+0283:     def __init__(self, db_client: Optional[SQLiteClient] = None):
+0284:         self.db = db_client or SQLiteClient()
+0285:         self.log_repo = LogRepository(self.db)
+0286:         self.stats_repo = StatsRepository(self.db)
+0287:     def record_task(
+0288:         self,
+0289:         file_name: str,
+0290:         table_type: str = "",
+0291:         table_type_name: str = "",
+0292:         record_count: int = 0,
+0293:         issue_count: int = 0,
+0294:         critical_count: int = 0,
+0295:         warning_count: int = 0,
+0296:         info_count: int = 0,
+0297:         normalization_fixes: int = 0,
+0298:         export_count: int = 0,
+0299:         duration_ms: int = 0,
+0300:     ):
+0301:         """记录一次处理任务"""
+0302:         self.log_repo.save_task_log(
+0303:             file_name=file_name,
+0304:             table_type=table_type,
+0305:             table_type_name=table_type_name,
+0306:             record_count=record_count,
+0307:             issue_count=issue_count,
+0308:             critical_count=critical_count,
+0309:             warning_count=warning_count,
+0310:             info_count=info_count,
+0311:             normalization_fixes=normalization_fixes,
+0312:             export_count=export_count,
+0313:             duration_ms=duration_ms,
+0314:         )
+0315:         self.stats_repo.update_daily_stats(
+0316:             processed_count=record_count,
+0317:             issue_count=issue_count,
+0318:             export_count=export_count,
+0319:         )
+0320:     def get_dashboard_data(self) -> Dict:
+0321:         """获取仪表盘数据"""
+0322:         today = self.log_repo.get_today_stats()
+0323:         total = self.log_repo.get_total_stats()
+0324:         recent_logs = self.log_repo.get_recent_logs(10)
+0325:         daily_trend = self.stats_repo.get_daily_stats(30)
+0326:         table_type_dist = self.log_repo.get_table_type_distribution()
+0327:         return {
+0328:             "today": today,
+0329:             "total": total,
+0330:             "recent_logs": recent_logs,
+0331:             "daily_trend": daily_trend,
+0332:             "table_type_dist": table_type_dist,
+0333:         }
+0334: # === 文件: app/stats_service.py 结束 ===
+0335: # === 文件: app/validation_service.py 开始 ===
+0336: """
+0337: validation_service.py — 校验服务
+0338: 调用规范化 → 规则校验 → 异常汇总 → 返回完整校验结果。
+0339: """
+0340: import time
+0341: from typing import List, Dict, Any, Optional
+0342: from dataclasses import dataclass, field
+0343: from core.normalizer import normalize_data, NormalizationResult
+0344: from core.rule_engine import run_validation
+0345: from core.issue_builder import IssueCollection, Issue
+0346: from core.metrics import calculate_metrics, ValidationMetrics
+0347: from app.import_service import ImportResult
+0348: from infra.logger import logger
+0349: @dataclass
+0350: class ValidationResult:
+0351:     """校验结果"""
+0352:     success: bool = True
+0353:     table_type: str = ""
+0354:     table_type_name: str = ""
+0355:     file_name: str = ""
+0356:     # 数据
+0357:     original_data: List[Dict[str, Any]] = field(default_factory=list)
+0358:     normalized_data: List[Dict[str, Any]] = field(default_factory=list)
+0359:     headers: List[str] = field(default_factory=list)
+0360:     # 异常
+0361:     issues: List[Issue] = field(default_factory=list)
+0362:     issue_collection: Optional[IssueCollection] = None
+0363:     # 统计
+0364:     total_count: int = 0
+0365:     normal_count: int = 0
+0366:     issue_count: int = 0
+0367:     critical_count: int = 0
+0368:     warning_count: int = 0
+0369:     info_count: int = 0
+0370:     normalization_fixes: int = 0
+0371:     metrics: Optional[ValidationMetrics] = None
+0372:     # 性能
+0373:     duration_ms: int = 0
+0374:     message: str = ""
+0375: class ValidationService:
+0376:     """校验服务"""
+0377:     def validate(self, import_result: ImportResult) -> ValidationResult:
+0378:         """
+0379:         对导入结果执行完整校验流程。
+0380:         Args:
+0381:             import_result: 导入结果
+0382:         Returns:
+0383:             ValidationResult
+0384:         """
+0385:         start_time = time.time()
+0386:         result = ValidationResult(
+0387:             table_type=import_result.table_type,
+0388:             table_type_name=import_result.table_type_name,
+0389:             file_name=import_result.file_name,
+0390:             original_data=import_result.data,
+0391:             headers=import_result.headers,
+0392:         )
+0393:         logger.info(f"开始校验: {import_result.table_type_name}, {len(import_result.data)} 
+0394:     条数据")
+0395:         # 1. 规范化
+0396:         norm_result = normalize_data(import_result.data)
+0397:         result.normalized_data = norm_result.data
+0398:         result.normalization_fixes = norm_result.field_fix_count
+0399:         logger.info(f"规范化完成: 修正 {norm_result.field_fix_count} 个字段")
+0400:         # 2. 规则校验
+0401:         issue_collection = run_validation(
+0402:             import_result.table_type,
+0403:             norm_result.data,
+0404:             import_result.table_type_name,
+0405:         )
+0406:         result.issue_collection = issue_collection
+0407:         result.issues = issue_collection.issues
+0408:         logger.info(f"规则校验完成: 发现 {len(issue_collection.issues)} 条异常")
+0409:         # 3. 统计
+0410:         metrics = calculate_metrics(
+0411:             len(import_result.data),
+0412:             issue_collection,
+0413:             norm_result.field_fix_count,
+0414:         )
+0415:         result.metrics = metrics
+0416:         result.total_count = metrics.total_count
+0417:         result.normal_count = metrics.normal_count
+0418:         result.issue_count = metrics.issue_count
+0419:         result.critical_count = metrics.critical_count
+0420:         result.warning_count = metrics.warning_count
+0421:         result.info_count = metrics.info_count
+0422:         # 4. 耗时
+0423:         elapsed = (time.time() - start_time) * 1000
+0424:         result.duration_ms = int(elapsed)
+0425:         result.message = f"校验完成，共处理 {result.total_count} 条，发现 {result.issue_count} 条异常"
+0426:         logger.info(f"校验耗时: {result.duration_ms}ms")
+0427:         return result
+0428: # === 文件: app/validation_service.py 结束 ===
+0429: # === 文件: build.py 开始 ===
+0430: """
+0431: build.py — PyInstaller 打包脚本
+0432: 用法:
+0433:     python build.py
+0434: 生成结果:
+0435:     dist/党务智检/党务智检.exe
+0436: """
+0437: import os
+0438: import sys
+0439: import subprocess
+0440: import shutil
+0441: # 项目根目录
+0442: BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+0443: DIST_DIR = os.path.join(BASE_DIR, "dist")
+0444: BUILD_DIR = os.path.join(BASE_DIR, "build")
+0445: APP_NAME = "党务智检"
+0446: MAIN_SCRIPT = os.path.join(BASE_DIR, "main.py")
+0447: def check_pyinstaller():
+0448:     """检查 PyInstaller 是否安装"""
+0449:     try:
+0450:         import PyInstaller
+0451:         print(f"✅ PyInstaller 版本: {PyInstaller.__version__}")
+0452:         return True
+0453:     except ImportError:
+0454:         print("❌ PyInstaller 未安装，正在安装...")
+0455:         subprocess.check_call([sys.executable, "-m", "pip", "install", "pyinstaller"])
+0456:         print("✅ PyInstaller 安装完成")
+0457:         return True
+0458: def clean_build():
+0459:     """清理旧的构建文件"""
+0460:     for d in [DIST_DIR, BUILD_DIR]:
+0461:         if os.path.exists(d):
+0462:             shutil.rmtree(d)
+0463:             print(f"🗑️ 已清理: {d}")
+0464: def build():
+0465:     """执行打包"""
+0466:     print("=" * 60)
+0467:     print(f"🔨 开始构建 {APP_NAME}")
+0468:     print("=" * 60)
+0469:     # 检查依赖
+0470:     check_pyinstaller()
+0471:     # 清理
+0472:     clean_build()
+0473:     # 收集需要打包的数据文件
+0474:     # 格式: (源路径, 在打包后的目标相对路径)
+0475:     datas = [
+0476:         # QSS 主题文件
+0477:         (os.path.join(BASE_DIR, "ui", "theme.qss"), "ui"),
+0478:         # 配置文件
+0479:         (os.path.join(BASE_DIR, "infra", "config", "field_mapping.json"), 
+0480:     os.path.join("infra", "config")),
+0481:         (os.path.join(BASE_DIR, "infra", "config", "field_aliases.json"), 
+0482:     os.path.join("infra", "config")),
+0483:         (os.path.join(BASE_DIR, "infra", "config", "rules.json"), os.path.join("infra", 
+0484:     "config")),
+0485:     ]
+0486:     # 构建 --add-data 参数
+0487:     add_data_args = []
+0488:     for src, dst in datas:
+0489:         if os.path.exists(src):
+0490:             add_data_args.extend(["--add-data", f"{src};{dst}"])
+0491:             print(f"  📦 包含资源: {os.path.basename(src)} → {dst}")
+0492:         else:
+0493:             print(f"  ⚠️ 资源不存在, 跳过: {src}")
+0494:     # 需要的隐式导入 (PyInstaller 可能无法自动检测)
+0495:     hidden_imports = [
+0496:         "PySide6.QtWidgets",
+0497:         "PySide6.QtCore",
+0498:         "PySide6.QtGui",
+0499:         "matplotlib",
+0500:         "matplotlib.backends.backend_qtagg",
+0501:         "matplotlib.figure",
+0502:         "openpyxl",
+0503:         "sqlite3",
+0504:     ]
+0505:     hidden_import_args = []
+0506:     for mod in hidden_imports:
+0507:         hidden_import_args.extend(["--hidden-import", mod])
+0508:     # 构建命令 (单文件模式)
+0509:     cmd = [
+0510:         sys.executable, "-m", "PyInstaller",
+0511:         "--noconfirm",           # 不确认覆盖
+0512:         "--onefile",             # 单文件模式，生成单个 EXE
+0513:         "--windowed",            # 无控制台窗口 (GUI 模式)
+0514:         "--name", APP_NAME,      # 应用名称
+0515:         "--clean",               # 清理临时文件
+0516:         *add_data_args,          # 数据文件
+0517:         *hidden_import_args,     # 隐式导入
+0518:         # 排除不需要的大模块以减小体积
+0519:         "--exclude-module", "tkinter",
+0520:         "--exclude-module", "unittest",
+0521:         "--exclude-module", "test",
+0522:         "--exclude-module", "numpy.tests",
+0523:         # 路径
+0524:         "--paths", BASE_DIR,
+0525:         "--distpath", DIST_DIR,
+0526:         "--workpath", BUILD_DIR,
+0527:         MAIN_SCRIPT,
+0528:     ]
+0529:     print(f"\n🚀 执行打包命令 (单文件模式)...")
+0530:     print(f"  {' '.join(cmd[:10])} ...")
+0531:     result = subprocess.run(cmd, cwd=BASE_DIR)
+0532:     if result.returncode == 0:
+0533:         exe_path = os.path.join(DIST_DIR, f"{APP_NAME}.exe")
+0534:         if os.path.exists(exe_path):
+0535:             size_mb = os.path.getsize(exe_path) / (1024 * 1024)
+0536:             print(f"\n{'=' * 60}")
+0537:             print(f"✅ 构建成功！")
+0538:             print(f"{'=' * 60}")
+0539:             print(f"  📄 可执行文件: {exe_path}")
+0540:             print(f"  📏 文件大小: {size_mb:.1f} MB")
+0541:             print(f"\n  💡 提示: 直接将 '{APP_NAME}.exe' 发送给用户即可使用")
+0542:         else:
+0543:             print(f"\n❌ 构建可能存在问题, 未找到输出文件: {exe_path}")
+0544:     else:
+0545:         print(f"\n❌ 构建失败 (返回码: {result.returncode})")
+0546:     return result.returncode
+0547: if __name__ == "__main__":
+0548:     sys.exit(build())
+0549: # === 文件: build.py 结束 ===
+0550: # === 文件: clean_ui.py 开始 ===
+0551: import os
+0552: import re
+0553: UI_DIR = r"c:\Users\Administrator\Documents\ruanzhu\PartyFlow\partycheck\ui"
+0554: # List of all emojis used in the project strings
+0555: emojis_to_remove = [
+0556:     "📊", "📋", "⚠️", "📤", "🔄", "📈", "🔍", "📁", "🕐", "📉", "✅", "👥", "🔴", "🟡", "🔵", "📝", 
+0557:     "🔧", "📄", "📥", "⚙️", "📅", "🏆", "📂", "ℹ️", "❌",
+0558:     "⏳", "💡", "📏", "👤", "🚀", "💾"
+0559: ]
+0560: def clean_file(filepath):
+0561:     with open(filepath, "r", encoding="utf-8") as f:
+0562:         content = f.read()
+0563:     # Special handling: Some emojis had spaces before or after them, remove those 
+0564:     alongside the emoji.
+0565:     for emoji in emojis_to_remove:
+0566:         # Match emoji with optional surrounding spaces, but be careful not to merge 
+0567:     unrelated words.
+0568:         # Simple string replacement is safer.
+0569:         content = content.replace(f" {emoji} ", "")
+0570:         content = content.replace(f"{emoji} ", "")
+0571:         content = content.replace(f" {emoji}", "")
+0572:         content = content.replace(emoji, "")
+0573:     with open(filepath, "w", encoding="utf-8") as f:
+0574:         f.write(content)
+0575:     print(f"Cleaned {filepath}")
+0576: for root, dirs, files in os.walk(UI_DIR):
+0577:     for file in files:
+0578:         if file.endswith(".py"):
+0579:             clean_file(os.path.join(root, file))
+0580: print("All emojis removed successfully!")
+0581: # === 文件: clean_ui.py 结束 ===
+0582: # === 文件: cli.py 开始 ===
+0583: """
+0584: cli.py — 命令行入口
+0585: 支持通过命令行完成导入、校验、导出全流程。
+0586: 用法:
+0587:     python cli.py validate <文件路径> [--export <导出目录>]
+0588:     python cli.py stats
+0589:     python cli.py rules [--export <输出路径>]
+0590: """
+0591: import argparse
+0592: import sys
+0593: import os
+0594: import json
+0595: import time
+0596: # 确保项目路径在 sys.path 中
+0597: sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+0598: def cmd_validate(args):
+0599:     """执行校验流程"""
+0600:     from app.import_service import ImportService
+0601:     from app.validation_service import ValidationService
+0602:     from app.export_service import ExportService
+0603:     from app.stats_service import StatsService
+0604:     from infra.db.sqlite_client import SQLiteClient
+0605:     file_path = args.file
+0606:     if not os.path.exists(file_path):
+0607:         print(f"❌ 文件不存在: {file_path}")
+0608:         return 1
+0609:     print(f"📥 正在导入: {os.path.basename(file_path)}")
+0610:     # 导入
+0611:     import_svc = ImportService()
+0612:     import_result = import_svc.import_file(file_path)
+0613:     if not import_result.success:
+0614:         print(f"❌ 导入失败: {import_result.message}")
+0615:         return 1
+0616:     print(f"✅ 识别为: {import_result.table_type_name}，共 {import_result.record_count} 条数据")
+0617:     # 校验
+0618:     print("🔍 正在规范化和校验...")
+0619:     val_svc = ValidationService()
+0620:     val_result = val_svc.validate(import_result)
+0621:     print(f"\n{'='*60}")
+0622:     print(f"📊 校验结果: {val_result.table_type_name}")
+0623:     print(f"{'='*60}")
+0624:     print(f"  总人数:    {val_result.total_count}")
+0625:     print(f"  正常:      {val_result.normal_count}")
+0626:     print(f"  异常:      {val_result.issue_count}")
+0627:     print(f"  严重错误:  {val_result.critical_count}")
+0628:     print(f"  一般错误:  {val_result.warning_count}")
+0629:     print(f"  风险提示:  {val_result.info_count}")
+0630:     print(f"  规范化修正: {val_result.normalization_fixes}")
+0631:     print(f"  耗时:      {val_result.duration_ms}ms")
+0632:     print(f"{'='*60}\n")
+0633:     # 显示异常详情
+0634:     if val_result.issues:
+0635:         print("⚠️ 异常详情:")
+0636:         for i, issue in enumerate(val_result.issues[:50], 1):
+0637:             severity_icon = {"严重错误": "🔴", "一般错误": "🟡", "风险提示": "🔵"}.get(issue.severity, 
+0638:     "⚪")
+0639:             print(f"  {i}. {severity_icon} [{issue.severity}] 行{issue.row_index} 
+0640:     {issue.person_name}")
+0641:             print(f"     字段: {issue.field_name}")
+0642:             print(f"     原因: {issue.message}")
+0643:             if issue.suggestion:
+0644:                 print(f"     建议: {issue.suggestion}")
+0645:             print()
+0646:         if len(val_result.issues) > 50:
+0647:             print(f"  ... 还有 {len(val_result.issues) - 50} 条异常未显示")
+0648:     # 记录到数据库
+0649:     try:
+0650:         db = SQLiteClient()
+0651:         db.initialize()
+0652:         stats_svc = StatsService(db)
+0653:         stats_svc.record_task(
+0654:             file_name=val_result.file_name,
+0655:             table_type=val_result.table_type,
+0656:             table_type_name=val_result.table_type_name,
+0657:             record_count=val_result.total_count,
+0658:             issue_count=val_result.issue_count,
+0659:             critical_count=val_result.critical_count,
+0660:             warning_count=val_result.warning_count,
+0661:             info_count=val_result.info_count,
+0662:             normalization_fixes=val_result.normalization_fixes,
+0663:             duration_ms=val_result.duration_ms,
+0664:         )
+0665:     except Exception:
+0666:         pass
+0667:     # 导出
+0668:     if args.export:
+0669:         export_dir = args.export
+0670:         os.makedirs(export_dir, exist_ok=True)
+0671:         print(f"📤 正在导出到: {export_dir}")
+0672:         export_svc = ExportService()
+0673:         export_result = export_svc.export_all(val_result, export_dir)
+0674:         print(f"✅ {export_result.message}")
+0675:     return 0
+0676: def cmd_stats(args):
+0677:     """显示统计摘要"""
+0678:     from app.stats_service import StatsService
+0679:     from infra.db.sqlite_client import SQLiteClient
+0680:     db = SQLiteClient()
+0681:     db.initialize()
+0682:     stats_svc = StatsService(db)
+0683:     data = stats_svc.get_dashboard_data()
+0684:     today = data.get("today", {})
+0685:     total = data.get("total", {})
+0686:     print(f"\n{'='*50}")
+0687:     print("📈 党务智检 — 使用统计")
+0688:     print(f"{'='*50}")
+0689:     print(f"\n📅 今日数据:")
+0690:     print(f"  处理次数: {today.get('run_count', 0)}")
+0691:     print(f"  处理量:   {today.get('processed_count', 0)}")
+0692:     print(f"  异常数:   {today.get('issue_count', 0)}")
+0693:     print(f"\n🏆 累计数据:")
+0694:     print(f"  总处理次数: {total.get('total_runs', 0)}")
+0695:     print(f"  总处理量:   {total.get('total_processed', 0)}")
+0696:     print(f"  总异常数:   {total.get('total_issues', 0)}")
+0697:     print(f"  总导出数:   {total.get('total_exports', 0)}")
+0698:     recent = data.get("recent_logs", [])
+0699:     if recent:
+0700:         print(f"\n📜 最近 {min(len(recent), 5)} 条记录:")
+0701:         for log in recent[:5]:
+0702:             print(f"  {log.get('created_at', '')}  {log.get('file_name', '')}  "
+0703:                   f"[{log.get('table_type_name', '')}]  "
+0704:                   f"{log.get('record_count', 0)}条 / {log.get('issue_count', 0)}异常")
+0705:     print(f"\n{'='*50}")
+0706:     return 0
+0707: def cmd_rules(args):
+0708:     """查看/导出规则"""
+0709:     from core.rule_engine import load_rules
+0710:     rules = load_rules()
+0711:     if args.export:
+0712:         export_data = []
+0713:         for r in rules:
+0714:             export_data.append({
+0715:                 "rule_code": r.rule_code,
+0716:                 "rule_name": r.rule_name,
+0717:                 "table_type": r.table_type,
+0718:                 "description": r.description,
+0719:                 "severity": r.severity,
+0720:                 "enabled": r.enabled,
+0721:             })
+0722:         with open(args.export, "w", encoding="utf-8") as f:
+0723:             json.dump(export_data, f, ensure_ascii=False, indent=4)
+0724:         print(f"✅ 规则已导出到: {args.export}")
+0725:     else:
+0726:         TYPE_MAP = {
+0727:             "activist": "入党积极分子",
+0728:             "development": "发展对象",
+0729:             "probationary": "预备党员",
+0730:             "full_member": "预备党员转正",
+0731:         }
+0732:         print(f"\n{'='*70}")
+0733:         print("⚙️ 当前校验规则列表")
+0734:         print(f"{'='*70}")
+0735:         for r in rules:
+0736:             status = "✅" if r.enabled else "❌"
+0737:             sev = {"critical": "严重", "warning": "一般", "info": "提示"}.get(r.severity, 
+0738:     r.severity)
+0739:             print(f"  {status} [{sev}] {r.rule_code:20s} {TYPE_MAP.get(r.table_type, 
+0740:     r.table_type):10s} {r.rule_name}")
+0741:         print(f"\n共 {len(rules)} 条规则")
+0742:     return 0
+0743: def main():
+0744:     parser = argparse.ArgumentParser(
+0745:         prog="partycheck",
+0746:         description="党务智检 — 命令行工具",
+0747:         epilog="示例: python cli.py validate ./test.xlsx --export ./output",
+0748:     )
+0749:     subparsers = parser.add_subparsers(dest="command", help="可用命令")
+0750:     # validate
+0751:     p_validate = subparsers.add_parser("validate", help="导入并校验 Excel 备案表")
+0752:     p_validate.add_argument("file", help="Excel 文件路径")
+0753:     p_validate.add_argument("--export", help="导出目录路径（可选）", default=None)
+0754:     # stats
+0755:     subparsers.add_parser("stats", help="查看使用统计")
+0756:     # rules
+0757:     p_rules = subparsers.add_parser("rules", help="查看或导出规则")
+0758:     p_rules.add_argument("--export", help="导出规则 JSON 路径（可选）", default=None)
+0759:     args = parser.parse_args()
+0760:     if args.command == "validate":
+0761:         sys.exit(cmd_validate(args))
+0762:     elif args.command == "stats":
+0763:         sys.exit(cmd_stats(args))
+0764:     elif args.command == "rules":
+0765:         sys.exit(cmd_rules(args))
+0766:     else:
+0767:         parser.print_help()
+0768:         sys.exit(0)
+0769: if __name__ == "__main__":
+0770:     main()
+0771: # === 文件: cli.py 结束 ===
+0772: # === 文件: core/__init__.py 开始 ===
+0773: # core — 业务核心层
+0774: # === 文件: core/__init__.py 结束 ===
+0775: # === 文件: core/date_utils.py 开始 ===
+0776: """
+0777: date_utils.py — 日期工具模块
+0778: 提供日期解析、格式化、比较和间隔计算功能。
+0779: 支持 10+ 种常见日期写法的识别和统一。
+0780: """
+0781: import re
+0782: from datetime import datetime, date, timedelta
+0783: from typing import Optional, Union
+0784: # 支持的日期格式列表（按优先级排序）
+0785: DATE_FORMATS = [
+0786:     "%Y-%m-%d",
+0787:     "%Y/%m/%d",
+0788:     "%Y.%m.%d",
+0789:     "%Y年%m月%d日",
+0790:     "%Y-%m-%d %H:%M:%S",
+0791:     "%Y/%m/%d %H:%M:%S",
+0792:     "%Y.%m.%d %H:%M:%S",
+0793:     "%Y%m%d",
+0794:     "%y-%m-%d",
+0795:     "%y/%m/%d",
+0796:     "%y.%m.%d",
+0797: ]
+0798: def parse_date(value) -> Optional[date]:
+0799:     """
+0800:     将各种格式的日期值解析为 date 对象。
+0801:     支持:
+0802:     - datetime 对象
+0803:     - date 对象
+0804:     - 字符串（多种格式）
+0805:     - 数字时间戳
+0806:     Returns:
+0807:         date 对象，解析失败返回 None
+0808:     """
+0809:     if value is None:
+0810:         return None
+0811:     # 已经是 datetime 或 date
+0812:     if isinstance(value, datetime):
+0813:         return value.date()
+0814:     if isinstance(value, date):
+0815:         return value
+0816:     # 转字符串并清洗
+0817:     text = str(value).strip()
+0818:     if not text:
+0819:         return None
+0820:     # 去除多余空格
+0821:     text = re.sub(r'\s+', ' ', text)
+0822:     # 去除日期分隔符周围的空格: "2023 / 10 / 24" -> "2023/10/24"
+0823:     text = re.sub(r'\s*/\s*', '/', text)
+0824:     text = re.sub(r'\s*-\s*', '-', text)
+0825:     text = re.sub(r'\s*\.\s*', '.', text)
+0826:     # 尝试各种格式解析
+0827:     for fmt in DATE_FORMATS:
+0828:         try:
+0829:             return datetime.strptime(text, fmt).date()
+0830:         except ValueError:
+0831:             continue
+0832:     # 尝试纯数字日期: "20231024"
+0833:     if re.match(r'^\d{8}$', text):
+0834:         try:
+0835:             return datetime.strptime(text, "%Y%m%d").date()
+0836:         except ValueError:
+0837:             pass
+0838:     # 尝试 6 位数字: "231024" -> 2023-10-24
+0839:     if re.match(r'^\d{6}$', text):
+0840:         try:
+0841:             return datetime.strptime(text, "%y%m%d").date()
+0842:         except ValueError:
+0843:             pass
+0844:     return None
+0845: def format_date(d: Optional[date], fmt: str = "%Y-%m-%d") -> str:
+0846:     """将 date 对象格式化为标准字符串"""
+0847:     if d is None:
+0848:         return ""
+0849:     return d.strftime(fmt)
+0850: def date_diff_days(start: Optional[date], end: Optional[date]) -> Optional[int]:
+0851:     """计算两个日期之间的天数差"""
+0852:     if start is None or end is None:
+0853:         return None
+0854:     return (end - start).days
+0855: def date_diff_months(start: Optional[date], end: Optional[date]) -> Optional[int]:
+0856:     """计算两个日期之间的月数差（粗略计算）"""
+0857:     if start is None or end is None:
+0858:         return None
+0859:     return (end.year - start.year) * 12 + (end.month - start.month)
+0860: def date_diff_years(start: Optional[date], end: Optional[date]) -> Optional[float]:
+0861:     """计算两个日期之间的年数差"""
+0862:     if start is None or end is None:
+0863:         return None
+0864:     days = (end - start).days
+0865:     return days / 365.25
+0866: def calculate_age(birth_date: Optional[date], reference_date: Optional[date] = None) -> 
+0867:     Optional[int]:
+0868:     """
+0869:     计算年龄（周岁）。
+0870:     Args:
+0871:         birth_date: 出生日期
+0872:         reference_date: 参考日期（默认为今天）
+0873:     Returns:
+0874:         周岁年龄
+0875:     """
+0876:     if birth_date is None:
+0877:         return None
+0878:     if reference_date is None:
+0879:         reference_date = date.today()
+0880:     age = reference_date.year - birth_date.year
+0881:     # 如果还没到生日，减一岁
+0882:     if (reference_date.month, reference_date.day) < (birth_date.month, birth_date.day):
+0883:         age -= 1
+0884:     return age
+0885: def is_at_least_n_years(start: Optional[date], end: Optional[date], n: float) -> 
+0886:     Optional[bool]:
+0887:     """判断 start 到 end 是否至少满 n 年"""
+0888:     if start is None or end is None:
+0889:         return None
+0890:     diff = date_diff_years(start, end)
+0891:     return diff >= n
+0892: def is_at_least_n_months(start: Optional[date], end: Optional[date], n: int) -> 
+0893:     Optional[bool]:
+0894:     """判断 start 到 end 是否至少满 n 个月"""
+0895:     if start is None or end is None:
+0896:         return None
+0897:     diff = date_diff_months(start, end)
+0898:     return diff >= n
+0899: def is_within_n_months(start: Optional[date], end: Optional[date], n: int) -> 
+0900:     Optional[bool]:
+0901:     """判断 start 到 end 是否在 n 个月以内"""
+0902:     if start is None or end is None:
+0903:         return None
+0904:     diff = date_diff_months(start, end)
+0905:     return 0 <= diff <= n
+0906: def is_within_n_days(start: Optional[date], end: Optional[date], n: int) -> 
+0907:     Optional[bool]:
+0908:     """判断 start 到 end 是否在 n 天以内"""
+0909:     if start is None or end is None:
+0910:         return None
+0911:     diff = date_diff_days(start, end)
+0912:     return 0 <= diff <= n
+0913: # === 文件: core/date_utils.py 结束 ===
+0914: # === 文件: core/field_mapper.py 开始 ===
+0915: """
+0916: field_mapper.py — 字段映射模块
+0917: 将常见的非标准列名映射为标准字段名。
+0918: 支持从配置文件加载别名映射。
+0919: """
+0920: import json
+0921: import os
+0922: from typing import Dict, List, Tuple, Optional
+0923: CONFIG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
+0924:     "infra", "config")
+0925: def load_aliases() -> Dict[str, str]:
+0926:     """加载字段别名映射"""
+0927:     config_path = os.path.join(CONFIG_DIR, "field_aliases.json")
+0928:     with open(config_path, "r", encoding="utf-8") as f:
+0929:         data = json.load(f)
+0930:     return data.get("field_aliases", {})
+0931: def map_field_name(field_name: str, aliases: Optional[Dict[str, str]] = None) -> str:
+0932:     """
+0933:     将字段名映射为标准名。
+0934:     Args:
+0935:         field_name: 原始字段名
+0936:         aliases: 别名映射字典（不传则从文件加载）
+0937:     Returns:
+0938:         标准字段名
+0939:     """
+0940:     if not field_name:
+0941:         return field_name
+0942:     field_name = str(field_name).strip()
+0943:     if aliases is None:
+0944:         aliases = load_aliases()
+0945:     # 精确匹配
+0946:     if field_name in aliases:
+0947:         return aliases[field_name]
+0948:     # 去掉括号差异后匹配（全角→半角）
+0949:     normalized_half = field_name.replace("（", "(").replace("）", ")")
+0950:     if normalized_half in aliases:
+0951:         return aliases[normalized_half]
+0952:     # 反向括号差异匹配（半角→全角）
+0953:     normalized_full = field_name.replace("(", "（").replace(")", "）")
+0954:     if normalized_full in aliases:
+0955:         return aliases[normalized_full]
+0956:     return field_name
+0957: def map_headers(headers: List[str]) -> Tuple[List[str], Dict[str, str], List[str]]:
+0958:     """
+0959:     批量映射表头。
+0960:     Args:
+0961:         headers: 原始表头列表
+0962:     Returns:
+0963:         (映射后的表头列表, 映射记录{原名→新名}, 无法识别的字段列表)
+0964:     """
+0965:     aliases = load_aliases()
+0966:     mapped = []
+0967:     mapping_log = {}
+0968:     unrecognized = []
+0969:     for h in headers:
+0970:         if not h:
+0971:             mapped.append(h)
+0972:             continue
+0973:         original = str(h).strip()
+0974:         standard = map_field_name(original, aliases)
+0975:         mapped.append(standard)
+0976:         if standard != original:
+0977:             mapping_log[original] = standard
+0978:         # 无法识别的字段不做判断，交给 template_detector
+0979:     return mapped, mapping_log, unrecognized
+0980: # === 文件: core/field_mapper.py 结束 ===
+0981: # === 文件: core/id_validator.py 开始 ===
+0982: """
+0983: id_validator.py — 身份证校验模块
+0984: 提供 18 位身份证号的格式校验、校验位验证、出生日期提取和比对。
+0985: """
+0986: import re
+0987: from datetime import date
+0988: from typing import Optional, Tuple, List
+0989: from dataclasses import dataclass
+0990: # 校验位权重因子
+0991: WEIGHT_FACTORS = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2]
+0992: # 校验位对应值
+0993: CHECK_CODES = ['1', '0', 'X', '9', '8', '7', '6', '5', '4', '3', '2']
+0994: @dataclass
+0995: class IDValidationResult:
+0996:     """身份证校验结果"""
+0997:     is_valid: bool  # 格式是否合法
+0998:     id_number: str  # 原始身份证号
+0999:     birth_date: Optional[date] = None  # 从身份证中提取的出生日期
+1000:     gender: Optional[str] = None  # 根据身份证判断的性别
+1001:     errors: List[str] = None  # 错误列表
+1002:     def __post_init__(self):
+1003:         if self.errors is None:
+1004:             self.errors = []
+1005: def validate_id_number(id_number: str) -> IDValidationResult:
+1006:     """
+1007:     校验 18 位身份证号。
+1008:     校验内容：
+1009:     1. 长度是否为 18 位
+1010:     2. 前 17 位是否为数字
+1011:     3. 校验位是否正确
+1012:     4. 出生日期是否合法
+1013:     Returns:
+1014:         IDValidationResult
+1015:     """
+1016:     result = IDValidationResult(is_valid=True, id_number=id_number)
+1017:     if not id_number or not isinstance(id_number, str):
+1018:         result.is_valid = False
+1019:         result.errors.append("身份证号为空")
+1020:         return result
+1021:     # 清洗: 去空格, X 转大写
+1022:     id_number = id_number.strip().replace(' ', '').upper()
+1023:     result.id_number = id_number
+1024:     # 长度校验
+1025:     if len(id_number) != 18:
+1026:         result.is_valid = False
+1027:         result.errors.append(f"身份证号长度应为18位，当前为{len(id_number)}位")
+1028:         return result
+1029:     # 前 17 位必须是数字
+1030:     if not id_number[:17].isdigit():
+1031:         result.is_valid = False
+1032:         result.errors.append("身份证号前17位应全部为数字")
+1033:         return result
+1034:     # 第 18 位必须是数字或 X
+1035:     if id_number[17] not in '0123456789X':
+1036:         result.is_valid = False
+1037:         result.errors.append("身份证号第18位应为数字或X")
+1038:         return result
+1039:     # 校验位计算
+1040:     total = sum(int(id_number[i]) * WEIGHT_FACTORS[i] for i in range(17))
+1041:     expected_check = CHECK_CODES[total % 11]
+1042:     if id_number[17] != expected_check:
+1043:         result.is_valid = False
+1044:         result.errors.append(f"身份证校验位错误，期望第18位为 {expected_check}，实际为 {id_number[17]}")
+1045:     # 提取出生日期
+1046:     birth_str = id_number[6:14]
+1047:     try:
+1048:         year = int(birth_str[:4])
+1049:         month = int(birth_str[4:6])
+1050:         day = int(birth_str[6:8])
+1051:         result.birth_date = date(year, month, day)
+1052:     except (ValueError, OverflowError):
+1053:         result.is_valid = False
+1054:         result.errors.append(f"身份证号中的出生日期无效: {birth_str}")
+1055:     # 提取性别（第 17 位奇数为男，偶数为女）
+1056:     gender_code = int(id_number[16])
+1057:     result.gender = "男" if gender_code % 2 == 1 else "女"
+1058:     return result
+1059: def extract_birth_date(id_number: str) -> Optional[date]:
+1060:     """从身份证号中提取出生日期"""
+1061:     if not id_number or len(str(id_number).strip()) < 14:
+1062:         return None
+1063:     id_number = str(id_number).strip()
+1064:     try:
+1065:         birth_str = id_number[6:14]
+1066:         return date(int(birth_str[:4]), int(birth_str[4:6]), int(birth_str[6:8]))
+1067:     except (ValueError, IndexError):
+1068:         return None
+1069: def check_birth_date_match(id_number: str, stated_birth_date: Optional[date]) -> 
+1070:     Tuple[bool, str]:
+1071:     """
+1072:     检查身份证号中的出生日期与填写的出生日期是否一致。
+1073:     Returns:
+1074:         (是否一致, 说明)
+1075:     """
+1076:     if stated_birth_date is None:
+1077:         return True, "未填写出生日期，无法比对"
+1078:     extracted = extract_birth_date(id_number)
+1079:     if extracted is None:
+1080:         return False, "无法从身份证号提取出生日期"
+1081:     if extracted == stated_birth_date:
+1082:         return True, "出生日期一致"
+1083:     else:
+1084:         return False, f"身份证出生日期为 {extracted}，但表中填写为 {stated_birth_date}"
+1085: # === 文件: core/id_validator.py 结束 ===
+1086: # === 文件: core/issue_builder.py 开始 ===
+1087: """
+1088: issue_builder.py — 异常对象构建模块
+1089: 将校验结果统一转换为标准异常对象，支持按人/班级/学院汇总。
+1090: """
+1091: from dataclasses import dataclass, field
+1092: from typing import Any, List, Dict, Optional
+1093: from enum import Enum
+1094: class IssueSeverity(str, Enum):
+1095:     """异常级别"""
+1096:     CRITICAL = "严重错误"
+1097:     WARNING = "一般错误"
+1098:     INFO = "风险提示"
+1099: @dataclass
+1100: class Issue:
+1101:     """单条异常记录"""
+1102:     row_index: int  # 数据行号
+1103:     person_name: str  # 姓名
+1104:     field_name: str  # 异常字段
+1105:     original_value: Any  # 原始值
+1106:     severity: str  # 异常级别: 严重错误 / 一般错误 / 风险提示
+1107:     message: str  # 异常说明
+1108:     suggestion: str = ""  # 修正建议
+1109:     rule_basis: str = ""  # 规则依据
+1110:     rule_code: str = ""  # 规则编号
+1111:     college: str = ""  # 所属学院
+1112:     class_name: str = ""  # 所属班级
+1113:     table_type: str = ""  # 表格类型
+1114: @dataclass
+1115: class IssueCollection:
+1116:     """异常集合"""
+1117:     issues: List[Issue] = field(default_factory=list)
+1118:     @property
+1119:     def total(self) -> int:
+1120:         return len(self.issues)
+1121:     @property
+1122:     def critical_count(self) -> int:
+1123:         return sum(1 for i in self.issues if i.severity == IssueSeverity.CRITICAL)
+1124:     @property
+1125:     def warning_count(self) -> int:
+1126:         return sum(1 for i in self.issues if i.severity == IssueSeverity.WARNING)
+1127:     @property
+1128:     def info_count(self) -> int:
+1129:         return sum(1 for i in self.issues if i.severity == IssueSeverity.INFO)
+1130:     def add(self, issue: Issue):
+1131:         self.issues.append(issue)
+1132:     def get_by_person(self) -> Dict[str, List[Issue]]:
+1133:         """按人分组"""
+1134:         result = {}
+1135:         for issue in self.issues:
+1136:             key = f"{issue.person_name}(行{issue.row_index})"
+1137:             if key not in result:
+1138:                 result[key] = []
+1139:             result[key].append(issue)
+1140:         return result
+1141:     def get_by_class(self) -> Dict[str, List[Issue]]:
+1142:         """按班级分组"""
+1143:         result = {}
+1144:         for issue in self.issues:
+1145:             key = issue.class_name or "未知班级"
+1146:             if key not in result:
+1147:                 result[key] = []
+1148:             result[key].append(issue)
+1149:         return result
+1150:     def get_by_college(self) -> Dict[str, List[Issue]]:
+1151:         """按学院分组"""
+1152:         result = {}
+1153:         for issue in self.issues:
+1154:             key = issue.college or "未知学院"
+1155:             if key not in result:
+1156:                 result[key] = []
+1157:             result[key].append(issue)
+1158:         return result
+1159:     def get_field_frequency(self) -> Dict[str, int]:
+1160:         """获取高频错误字段排行"""
+1161:         freq = {}
+1162:         for issue in self.issues:
+1163:             freq[issue.field_name] = freq.get(issue.field_name, 0) + 1
+1164:         return dict(sorted(freq.items(), key=lambda x: x[1], reverse=True))
+1165:     def to_issue_list_data(self) -> List[Dict]:
+1166:         """转换为问题清单数据格式（用于导出）"""
+1167:         return [
+1168:             {
+1169:                 "行号": issue.row_index,
+1170:                 "姓名": issue.person_name,
+1171:                 "所属学院/班级": f"{issue.college} / {issue.class_name}" if issue.college else
+1172:      issue.class_name,
+1173:                 "表格类型": issue.table_type,
+1174:                 "异常字段": issue.field_name,
+1175:                 "原始值": str(issue.original_value) if issue.original_value is not None 
+1176:     else "",
+1177:                 "异常级别": issue.severity,
+1178:                 "异常原因": issue.message,
+1179:                 "修改建议": issue.suggestion,
+1180:                 "规则依据": issue.rule_basis,
+1181:             }
+1182:             for issue in self.issues
+1183:         ]
+1184: def build_issue(
+1185:     row_index: int,
+1186:     row_data: Dict[str, Any],
+1187:     field_name: str,
+1188:     severity: IssueSeverity,
+1189:     message: str,
+1190:     suggestion: str = "",
+1191:     rule_basis: str = "",
+1192:     rule_code: str = "",
+1193:     table_type: str = "",
+1194: ) -> Issue:
+1195:     """
+1196:     构建单条异常对象。
+1197:     Args:
+1198:         row_index: 数据行号
+1199:         row_data: 该行完整数据
+1200:         field_name: 异常字段名
+1201:         severity: 异常级别
+1202:         message: 异常说明
+1203:         suggestion: 修正建议
+1204:         rule_basis: 规则依据
+1205:         rule_code: 规则编号
+1206:         table_type: 表格类型
+1207:     Returns:
+1208:         Issue 对象
+1209:     """
+1210:     return Issue(
+1211:         row_index=row_index,
+1212:         person_name=str(row_data.get("姓名", "")) or f"行{row_index}",
+1213:         field_name=field_name,
+1214:         original_value=row_data.get(field_name),
+1215:         severity=severity,
+1216:         message=message,
+1217:         suggestion=suggestion,
+1218:         rule_basis=rule_basis,
+1219:         rule_code=rule_code,
+1220:         college=str(row_data.get("学院", "")) or "",
+1221:         class_name=str(row_data.get("班级", "")) or "",
+1222:         table_type=table_type,
+1223:     )
+1224: # === 文件: core/issue_builder.py 结束 ===
+1225: # === 文件: core/metrics.py 开始 ===
+1226: """
+1227: metrics.py — 统计计算模块
+1228: 计算总人数、异常数、各学院异常排行、高频错误字段排行等。
+1229: """
+1230: from typing import Dict, Any, List
+1231: from dataclasses import dataclass, field
+1232: from core.issue_builder import IssueCollection
+1233: @dataclass
+1234: class ValidationMetrics:
+1235:     """校验统计指标"""
+1236:     total_count: int = 0  # 总人数
+1237:     normal_count: int = 0  # 正常数据条数
+1238:     issue_count: int = 0  # 异常数据条数（有至少一条异常的人数）
+1239:     critical_count: int = 0  # 严重错误数量
+1240:     warning_count: int = 0  # 一般错误数量
+1241:     info_count: int = 0  # 风险提示数量
+1242:     college_ranking: Dict[str, int] = field(default_factory=dict)  # 各学院异常数
+1243:     class_ranking: Dict[str, int] = field(default_factory=dict)  # 各班级异常数
+1244:     field_frequency: Dict[str, int] = field(default_factory=dict)  # 高频错误字段
+1245:     normalization_fixes: int = 0  # 规范化修正数量
+1246: def calculate_metrics(
+1247:     total_records: int,
+1248:     issues: IssueCollection,
+1249:     normalization_fixes: int = 0,
+1250: ) -> ValidationMetrics:
+1251:     """
+1252:     计算校验统计指标。
+1253:     Args:
+1254:         total_records: 总数据行数
+1255:         issues: 异常集合
+1256:         normalization_fixes: 规范化修正数
+1257:     Returns:
+1258:         ValidationMetrics
+1259:     """
+1260:     metrics = ValidationMetrics()
+1261:     metrics.total_count = total_records
+1262:     metrics.normalization_fixes = normalization_fixes
+1263:     # 统计异常级别
+1264:     metrics.critical_count = issues.critical_count
+1265:     metrics.warning_count = issues.warning_count
+1266:     metrics.info_count = issues.info_count
+1267:     # 统计异常人数（去重）
+1268:     issue_rows = set(i.row_index for i in issues.issues)
+1269:     metrics.issue_count = len(issue_rows)
+1270:     metrics.normal_count = total_records - metrics.issue_count
+1271:     # 各学院异常数
+1272:     by_college = issues.get_by_college()
+1273:     metrics.college_ranking = {k: len(v) for k, v in by_college.items()}
+1274:     metrics.college_ranking = dict(sorted(
+1275:         metrics.college_ranking.items(), key=lambda x: x[1], reverse=True
+1276:     ))
+1277:     # 各班级异常数
+1278:     by_class = issues.get_by_class()
+1279:     metrics.class_ranking = {k: len(v) for k, v in by_class.items()}
+1280:     metrics.class_ranking = dict(sorted(
+1281:         metrics.class_ranking.items(), key=lambda x: x[1], reverse=True
+1282:     ))
+1283:     # 高频错误字段
+1284:     metrics.field_frequency = issues.get_field_frequency()
+1285:     return metrics
+1286: # === 文件: core/metrics.py 结束 ===
+1287: # === 文件: core/normalizer.py 开始 ===
+1288: """
+1289: normalizer.py — 字段规范化模块
+1290: 对导入数据进行清洗和格式统一，包括：
+1291: - 日期格式统一
+1292: - 文本清洗（去空格、全角转半角、空值识别）
+1293: - 数值类型修正
+1294: """
+1295: import re
+1296: import unicodedata
+1297: from typing import Any, Optional, List, Dict, Tuple
+1298: from dataclasses import dataclass, field
+1299: from datetime import date, datetime
+1300: from core.date_utils import parse_date, format_date
+1301: @dataclass
+1302: class NormalizationRecord:
+1303:     """单次规范化修正记录"""
+1304:     row_index: int
+1305:     field_name: str
+1306:     original_value: Any
+1307:     normalized_value: Any
+1308:     action: str  # 修正操作描述
+1309: @dataclass
+1310: class NormalizationResult:
+1311:     """规范化处理结果"""
+1312:     data: List[Dict[str, Any]]  # 规范化后的数据
+1313:     records: List[NormalizationRecord] = field(default_factory=list)  # 修正记录
+1314:     field_fix_count: int = 0  # 修正字段总数
+1315: # 全角转半角映射
+1316: def full_to_half(text: str) -> str:
+1317:     """全角字符转半角"""
+1318:     result = []
+1319:     for char in text:
+1320:         code = ord(char)
+1321:         # 全角空格
+1322:         if code == 0x3000:
+1323:             result.append(' ')
+1324:         # 其他全角字符
+1325:         elif 0xFF01 <= code <= 0xFF5E:
+1326:             result.append(chr(code - 0xFEE0))
+1327:         else:
+1328:             result.append(char)
+1329:     return ''.join(result)
+1330: def clean_text(value: Any) -> Optional[str]:
+1331:     """
+1332:     文本字段清洗：
+1333:     1. 去前后空格
+1334:     2. 去多余内部空格
+1335:     3. 全角转半角
+1336:     4. 空字符串识别为 None
+1337:     """
+1338:     if value is None:
+1339:         return None
+1340:     text = str(value).strip()
+1341:     if not text or text.lower() in ('none', 'null', 'nan', 'n/a', '-', '——', '/'):
+1342:         return None
+1343:     # 全角转半角
+1344:     text = full_to_half(text)
+1345:     # 去多余内部空格（保留单个空格）
+1346:     text = re.sub(r'\s+', ' ', text)
+1347:     # 去前后空格
+1348:     text = text.strip()
+1349:     return text if text else None
+1350: def normalize_date_field(value: Any) -> Tuple[Optional[str], Optional[date]]:
+1351:     """
+1352:     日期字段规范化。
+1353:     Returns:
+1354:         (格式化后的字符串, date对象)
+1355:     """
+1356:     if value is None:
+1357:         return None, None
+1358:     d = parse_date(value)
+1359:     if d is None:
+1360:         return str(value).strip() if value else None, None
+1361:     return format_date(d), d
+1362: def normalize_number(value: Any) -> Optional[int]:
+1363:     """
+1364:     数值字段规范化。
+1365:     将文本数字转为整数，检测非法值。
+1366:     """
+1367:     if value is None:
+1368:         return None
+1369:     if isinstance(value, (int, float)):
+1370:         if isinstance(value, float) and value != int(value):
+1371:             return None  # 非整数
+1372:         return int(value)
+1373:     text = str(value).strip()
+1374:     text = full_to_half(text)
+1375:     if not text:
+1376:         return None
+1377:     # 尝试转整数
+1378:     try:
+1379:         return int(float(text))
+1380:     except (ValueError, OverflowError):
+1381:         return None
+1382: # 日期类字段名列表
+1383: DATE_FIELDS = {
+1384:     "出生年月日", "出生日期", "入党申请书时间", "入党申请书时间(年月日)",
+1385:     "入党申请书时间（年月日）", "确定为入党积极分子时间", "确定为入党积极分子时间(年月日)",
+1386:     "确定为入党积极分子时间（年月日）", "确定为发展对象时间", "确定为发展对象时间(年月日)",
+1387:     "确定为发展对象时间（年月日）", "入党时间", "入党时间(年月日)", "入党时间（年月日）",
+1388: }
+1389: # 数值类字段名列表
+1390: NUMBER_FIELDS = {
+1391:     "序号", "党校培训成绩", "总人数", "总 人 数", "党员数", "投票人数",
+1392:     "赞成票数", "反对票数", "弃权票数", "学习成绩名次", "综合测评名次",
+1393: }
+1394: # 文本类字段名列表（需要清洗但不做类型转换的）
+1395: TEXT_FIELDS = {
+1396:     "姓名", "性别", "民族", "籍贯", "专业", "年级", "班级",
+1397:     "本科/硕士研究生/博士研究生", "学历", "职务", "所属支部", "所属党支部",
+1398:     "身份证号", "入党志愿书编号", "手机号码", "获奖情况", "备注",
+1399: }
+1400: def normalize_row(row: Dict[str, Any], row_index: int) -> Tuple[Dict[str, Any], 
+1401:     List[NormalizationRecord]]:
+1402:     """
+1403:     对单行数据进行规范化处理。
+1404:     Args:
+1405:         row: 原始数据行（字段名→值）
+1406:         row_index: 行号
+1407:     Returns:
+1408:         (规范化后的数据行, 修正记录列表)
+1409:     """
+1410:     normalized = {}
+1411:     records = []
+1412:     for field_name, value in row.items():
+1413:         original = value
+1414:         if field_name in DATE_FIELDS:
+1415:             # 日期字段
+1416:             formatted, date_obj = normalize_date_field(value)
+1417:             normalized[field_name] = formatted
+1418:             # 额外存储 date 对象方便后续校验
+1419:             normalized[f"_date_{field_name}"] = date_obj
+1420:             if formatted != str(original).strip() if original else formatted is not 
+1421:     None:
+1422:                 if original is not None:
+1423:                     records.append(NormalizationRecord(
+1424:                         row_index=row_index,
+1425:                         field_name=field_name,
+1426:                         original_value=original,
+1427:                         normalized_value=formatted,
+1428:                         action="日期格式统一"
+1429:                     ))
+1430:         elif field_name in NUMBER_FIELDS:
+1431:             # 数值字段
+1432:             num = normalize_number(value)
+1433:             normalized[field_name] = num
+1434:             if num is not None and str(num) != str(original).strip() if original else 
+1435:     False:
+1436:                 records.append(NormalizationRecord(
+1437:                     row_index=row_index,
+1438:                     field_name=field_name,
+1439:                     original_value=original,
+1440:                     normalized_value=num,
+1441:                     action="数值类型修正"
+1442:                 ))
+1443:         else:
+1444:             # 文本字段
+1445:             cleaned = clean_text(value)
+1446:             normalized[field_name] = cleaned
+1447:             if cleaned != (str(original).strip() if original else None):
+1448:                 if original is not None and cleaned != original:
+1449:                     records.append(NormalizationRecord(
+1450:                         row_index=row_index,
+1451:                         field_name=field_name,
+1452:                         original_value=original,
+1453:                         normalized_value=cleaned,
+1454:                         action="文本清洗"
+1455:                     ))
+1456:     return normalized, records
+1457: def normalize_data(data: List[Dict[str, Any]]) -> NormalizationResult:
+1458:     """
+1459:     对完整数据集进行规范化处理。
+1460:     Args:
+1461:         data: 原始数据列表
+1462:     Returns:
+1463:         NormalizationResult
+1464:     """
+1465:     result = NormalizationResult(data=[])
+1466:     for i, row in enumerate(data):
+1467:         normalized_row, records = normalize_row(row, i + 1)
+1468:         result.data.append(normalized_row)
+1469:         result.records.extend(records)
+1470:     result.field_fix_count = len(result.records)
+1471:     return result
+1472: # === 文件: core/normalizer.py 结束 ===
+1473: # === 文件: core/rule_engine.py 开始 ===
+1474: """
+1475: rule_engine.py — 规则引擎
+1476: 统一调度规则校验，支持从配置文件加载规则。
+1477: 根据表格类型分发到对应的校验器。
+1478: """
+1479: import json
+1480: import os
+1481: from typing import List, Dict, Any, Optional
+1482: from dataclasses import dataclass, field
+1483: from core.issue_builder import Issue, IssueCollection
+1484: from core.validators.activist_validator import validate_activist
+1485: from core.validators.development_validator import validate_development
+1486: from core.validators.probationary_validator import validate_probationary
+1487: from core.validators.full_member_validator import validate_full_member
+1488: CONFIG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
+1489:     "infra", "config")
+1490: @dataclass
+1491: class RuleConfig:
+1492:     """规则配置对象"""
+1493:     rule_code: str
+1494:     rule_name: str
+1495:     table_type: str
+1496:         btn_refresh.clicked.connect(self.refresh)
+1497:         log_header.addWidget(btn_refresh)
+1498:         btn_export = QPushButton("导出统计报表")
+1499:         btn_export.setObjectName("primary_btn")
+1500:         btn_export.clicked.connect(self._export_stats)
+1501:         log_header.addWidget(btn_export)
+1502:         layout.addLayout(log_header)
+1503:         # 日志表格
+1504:         self.log_table = QTableWidget()
+1505:         self.log_table.setAlternatingRowColors(True)
+1506:         
+1507:     self.log_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+1508:         self.log_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+1509:         self.log_table.verticalHeader().setVisible(False)
+1510:         self.log_table.horizontalHeader().setStretchLastSection(True)
+1511:         self.log_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.In
+1512:     teractive)
+1513:         self.log_table.setSortingEnabled(True)
+1514:         self.log_table.setColumnCount(8)
+1515:         self.log_table.setHorizontalHeaderLabels([
+1516:             "时间", "文件名", "表格类型", "处理条数",
+1517:             "异常数", "严重", "一般", "耗时(ms)"
+1518:         ])
+1519:         self.log_table.setColumnWidth(0, 160)
+1520:         self.log_table.setColumnWidth(1, 240)
+1521:         self.log_table.setColumnWidth(2, 120)
+1522:         self.log_table.setColumnWidth(3, 80)
+1523:         self.log_table.setColumnWidth(4, 70)
+1524:         self.log_table.setColumnWidth(5, 60)
+1525:         self.log_table.setColumnWidth(6, 60)
+1526:         self.log_table.setMinimumHeight(300)
+1527:         layout.addWidget(self.log_table, 1)
+1528:         layout.addStretch()
+1529:         scroll.setWidget(container)
+1530:         outer = QVBoxLayout(self)
+1531:         outer.setContentsMargins(0, 0, 0, 0)
+1532:         outer.addWidget(scroll)
+1533:     def refresh(self):
+1534:         """刷新统计数据"""
+1535:         if not self.stats_service:
+1536:             return
+1537:         data = self.stats_service.get_dashboard_data()
+1538:         today = data.get("today", {})
+1539:         total = data.get("total", {})
+1540:         recent_logs = data.get("recent_logs", [])
+1541:         # 今日
+1542:         self.card_today_runs.set_value(today.get("run_count", 0))
+1543:         # 累计
+1544:         self.card_total_runs.set_value(total.get("total_runs", 0))
+1545:         # 本周/本月 — 从日志估算
+1546:         week_count = 0
+1547:         month_count = 0
+1548:         from datetime import datetime, timedelta
+1549:         now = datetime.now()
+1550:         for log in recent_logs:
+1551:             try:
+1552:                 log_time = datetime.fromisoformat(str(log.get("created_at", "")))
+1553:                 if (now - log_time).days <= 7:
+1554:                     week_count += 1
+1555:                 if (now - log_time).days <= 30:
+1556:                     month_count += 1
+1557:             except Exception:
+1558:                 pass
+1559:         self.card_week_runs.set_value(week_count)
+1560:         self.card_month_runs.set_value(month_count)
+1561:         # 日志表格
+1562:         self.log_table.setSortingEnabled(False)
+1563:         self.log_table.setRowCount(len(recent_logs))
+1564:         for row, log in enumerate(recent_logs):
+1565:             self.log_table.setItem(row, 0, QTableWidgetItem(str(log.get("created_at", 
+1566:     ""))))
+1567:             self.log_table.setItem(row, 1, QTableWidgetItem(str(log.get("file_name", 
+1568:     ""))))
+1569:             self.log_table.setItem(row, 2, 
+1570:     QTableWidgetItem(str(log.get("table_type_name", ""))))
+1571:             count_item = QTableWidgetItem()
+1572:             count_item.setData(Qt.ItemDataRole.DisplayRole, log.get("record_count", 0))
+1573:             self.log_table.setItem(row, 3, count_item)
+1574:             issue_item = QTableWidgetItem()
+1575:             issue_item.setData(Qt.ItemDataRole.DisplayRole, log.get("issue_count", 0))
+1576:             self.log_table.setItem(row, 4, issue_item)
+1577:             crit_item = QTableWidgetItem()
+1578:             crit_item.setData(Qt.ItemDataRole.DisplayRole, log.get("critical_count", 0))
+1579:             self.log_table.setItem(row, 5, crit_item)
+1580:             warn_item = QTableWidgetItem()
+1581:             warn_item.setData(Qt.ItemDataRole.DisplayRole, log.get("warning_count", 0))
+1582:             self.log_table.setItem(row, 6, warn_item)
+1583:             dur_item = QTableWidgetItem()
+1584:             dur_item.setData(Qt.ItemDataRole.DisplayRole, log.get("duration_ms", 0))
+1585:             self.log_table.setItem(row, 7, dur_item)
+1586:         self.log_table.setSortingEnabled(True)
+1587:         # 渲染图表
+1588:         if self._chart_available and 'table_type_dist' in data:
+1589:             self._draw_chart(data['table_type_dist'])
+1590:     def _export_stats(self):
+1591:         """导出统计报表"""
+1592:         if not self.stats_service:
+1593:             self.message.show_message("统计服务不可用", "warning", 3000)
+1594:             return
+1595:         file_path, _ = QFileDialog.getSaveFileName(
+1596:             self, "导出统计报表", "统计报表.xlsx",
+1597:             "Excel 文件 (*.xlsx)"
+1598:         )
+1599:         if not file_path:
+1600:             return
+1601:         try:
+1602:             data = self.stats_service.get_dashboard_data()
+1603:             recent_logs = data.get("recent_logs", [])
+1604:             from infra.excel.writer import write_data_to_excel
+1605:             log_data = []
+1606:             for log in recent_logs:
+1607:                 log_data.append({
+1608:                     "时间": str(log.get("created_at", "")),
+1609:                     "文件名": str(log.get("file_name", "")),
+1610:                     "表格类型": str(log.get("table_type_name", "")),
+1611:                     "处理条数": log.get("record_count", 0),
+1612:                     "异常数": log.get("issue_count", 0),
+1613:                     "严重错误": log.get("critical_count", 0),
+1614:                     "一般错误": log.get("warning_count", 0),
+1615:                     "规范化修正": log.get("normalization_fixes", 0),
+1616:                     "导出文件数": log.get("export_count", 0),
+1617:                     "耗时(ms)": log.get("duration_ms", 0),
+1618:                 })
+1619:             if write_data_to_excel(log_data, file_path, title="操作日志"):
+1620:                 self.message.show_message(f"统计报表已导出: {file_path}", "success", 5000)
+1621:             else:
+1622:                 self.message.show_message("导出失败", "error")
+1623:         except Exception as e:
+1624:             self.message.show_message(f"导出失败: {str(e)}", "error")
+1625:     def _draw_chart(self, table_type_dist):
+1626:         """绘制表类型占比饼图"""
+1627:         self.figure.clear()
+1628:         if not table_type_dist:
+1629:             # 没有数据时显示提示
+1630:             ax = self.figure.add_subplot(111)
+1631:             ax.set_facecolor('#ffffff')
+1632:             ax.text(0.5, 0.5, '暂无数据', horizontalalignment='center', 
+1633:     verticalalignment='center', fontsize=12, color='#94a3b8')
+1634:             ax.axis('off')
+1635:             self.canvas.draw()
+1636:             return
+1637:         labels = [item.get("table_type_name", '未知') for item in table_type_dist]
+1638:         sizes = [item.get("count", 0) for item in table_type_dist]
+1639:         # 配色方案，与主题一致的色彩
+1640:         colors = ['#2563eb', '#3b82f6', '#60a5fa', '#93c5fd', '#bfdbfe']
+1641:         ax = self.figure.add_subplot(111)
+1642:         ax.set_facecolor('#ffffff')
+1643:         # 画饼图
+1644:         wedges, texts, autotexts = ax.pie(
+1645:             sizes, labels=labels, autopct='%1.1f%%',
+1646:             startangle=90, colors=colors,
+1647:             textprops=dict(color="#1e293b", fontsize=9),
+1648:             wedgeprops=dict(width=0.4, edgecolor='w') # 环形图效果
+1649:         )
+1650:         ax.axis('equal')
+1651:         self.figure.tight_layout()
+1652:         self.canvas.draw()
+1653: # === 文件: ui/pages/stats_page.py 结束 ===
+1654: # === 文件: ui/pages/validation_page.py 开始 ===
+1655: """
+1656: validation_page.py — 校验结果页
+1657: 展示统计概览、数据表格预览（异常高亮）、异常详情面板，支持筛选和导出。
+1658: """
+1659: from PySide6.QtWidgets import (
+1660:     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
+1661:     QPushButton, QComboBox, QSplitter, QScrollArea,
+1662:     QTextEdit, QFileDialog, QMessageBox, QLineEdit,
+1663: )
+1664: from PySide6.QtCore import Qt, Signal
+1665: from ui.widgets.stat_card import StatCard
+1666: from ui.widgets.result_table import ResultTable
+1667: from ui.widgets.message_panel import MessagePanel
+1668: class ValidationPage(QWidget):
+1669:     """校验结果页面"""
+1670:     navigate_to_issues = Signal()
+1671:     autofix_applied = Signal(object)  # 修正后的 ValidationResult
+1672:     def __init__(self, parent=None):
+1673:         super().__init__(parent)
+1674:         self._val_result = None
+1675:         self._init_ui()
+1676:     def _init_ui(self):
+1677:         layout = QVBoxLayout(self)
+1678:         layout.setContentsMargins(24, 24, 24, 24)
+1679:         layout.setSpacing(16)
+1680:         # 标题
+1681:         header = QLabel("校验结果")
+1682:         header.setObjectName("page_header")
+1683:         layout.addWidget(header)
+1684:         sub = QLabel("查看数据校验详情，异常行已高亮标注")
+1685:         sub.setObjectName("page_subheader")
+1686:         layout.addWidget(sub)
+1687:         # 消息
+1688:         self.message = MessagePanel()
+1689:         layout.addWidget(self.message)
+1690:         # ---- 统计卡片 ----
+1691:         cards_row = QHBoxLayout()
+1692:         cards_row.setSpacing(12)
+1693:         self.card_total = StatCard("总人数", "0", "", "blue")
+1694:         self.card_normal = StatCard("正常", "0", "", "green")
+1695:         self.card_issues = StatCard("异常", "0", "", "red")
+1696:         self.card_critical = StatCard("严重错误", "0", "", "red")
+1697:         self.card_warning = StatCard("一般错误", "0", "", "amber")
+1698:         self.card_info = StatCard("风险提示", "0", "", "blue")
+1699:         cards_row.addWidget(self.card_total)
+1700:         cards_row.addWidget(self.card_normal)
+1701:         cards_row.addWidget(self.card_issues)
+1702:         cards_row.addWidget(self.card_critical)
+1703:         cards_row.addWidget(self.card_warning)
+1704:         cards_row.addWidget(self.card_info)
+1705:         layout.addLayout(cards_row)
+1706:         # ---- 筛选栏 ----
+1707:         filter_row = QHBoxLayout()
+1708:         filter_row.setSpacing(12)
+1709:         filter_row.addWidget(QLabel("异常级别:"))
+1710:         self.severity_combo = QComboBox()
+1711:         self.severity_combo.addItems(["全部", "严重错误", "一般错误", "风险提示"])
+1712:         self.severity_combo.currentTextChanged.connect(self._apply_filters)
+1713:         self.severity_combo.setFixedWidth(140)
+1714:         filter_row.addWidget(self.severity_combo)
+1715:         filter_row.addWidget(QLabel("班级:"))
+1716:         self.class_combo = QComboBox()
+1717:         self.class_combo.addItem("全部")
+1718:         self.class_combo.currentTextChanged.connect(self._apply_filters)
+1719:         self.class_combo.setFixedWidth(160)
+1720:         filter_row.addWidget(self.class_combo)
+1721:         filter_row.addWidget(QLabel("搜索:"))
+1722:         self.search_input = QLineEdit()
+1723:         self.search_input.setPlaceholderText("输入姓名或学号...")
+1724:         self.search_input.textChanged.connect(self._apply_filters)
+1725:         self.search_input.setFixedWidth(160)
+1726:         filter_row.addWidget(self.search_input)
+1727:         filter_row.addStretch()
+1728:         layout.addLayout(filter_row)
+1729:         # ---- 主内容: 表格 + 详情 ----
+1730:         splitter = QSplitter(Qt.Orientation.Horizontal)
+1731:         # 左边: 数据表格
+1732:         table_frame = QFrame()
+1733:         table_frame.setObjectName("stat_card")
+1734:         table_layout = QVBoxLayout(table_frame)
+1735:         table_layout.setContentsMargins(0, 0, 0, 0)
+1736:         self.table = ResultTable()
+1737:         self.table.row_clicked.connect(self._on_row_clicked)
+1738:         table_layout.addWidget(self.table)
+1739:         splitter.addWidget(table_frame)
+1740:         # 右边: 异常详情
+1741:         detail_frame = QFrame()
+1742:         detail_frame.setObjectName("stat_card")
+1743:         detail_frame.setMinimumWidth(300)
+1744:         detail_frame.setMaximumWidth(420)
+1745:         detail_layout = QVBoxLayout(detail_frame)
+1746:         detail_layout.setContentsMargins(12, 12, 12, 12)
+1747:         detail_layout.setSpacing(8)
+1748:         detail_title = QLabel("异常详情")
+1749:         detail_layout.addWidget(detail_title)
+1750:         self.detail_text = QTextEdit()
+1751:         self.detail_text.setReadOnly(True)
+1752:         self.detail_text.setPlaceholderText("点击表格中的行查看异常详情...")
+1753:         detail_layout.addWidget(self.detail_text)
+1754:         splitter.addWidget(detail_frame)
+1755:         splitter.setStretchFactor(0, 3)
+1756:         splitter.setStretchFactor(1, 1)
+1757:         layout.addWidget(splitter, 1)
+1758:         # ---- 操作栏 ----
+1759:         action_row = QHBoxLayout()
+1760:         action_row.setSpacing(12)
+1761:         self.btn_autofix = QPushButton("一键修正")
+1762:         self.btn_autofix.setObjectName("success_btn")
+1763:         self.btn_autofix.setToolTip("自动修正低风险格式问题（空格、日期格式、全角半角）")
+1764:         self.btn_autofix.clicked.connect(self._on_autofix)
+1765:         action_row.addWidget(self.btn_autofix)
+1766:         btn_export_norm = QPushButton("导出规范化表")
+1767:         btn_export_norm.setObjectName("secondary_btn")
+1768:         btn_export_norm.clicked.connect(lambda: self._export("normalized"))
+1769:         action_row.addWidget(btn_export_norm)
+1770:         btn_export_marked = QPushButton("导出带标记表")
+1771:         btn_export_marked.setObjectName("secondary_btn")
+1772:         btn_export_marked.clicked.connect(lambda: self._export("marked"))
+1773:         action_row.addWidget(btn_export_marked)
+1774:         btn_export_issues = QPushButton("导出问题清单")
+1775:         btn_export_issues.setObjectName("primary_btn")
+1776:         btn_export_issues.clicked.connect(lambda: self._export("issues"))
+1777:         action_row.addWidget(btn_export_issues)
+1778:         action_row.addStretch()
+1779:         btn_view_issues = QPushButton("查看问题清单")
+1780:         btn_view_issues.setObjectName("success_btn")
+1781:         btn_view_issues.clicked.connect(self.navigate_to_issues.emit)
+1782:         action_row.addWidget(btn_view_issues)
+1783:         layout.addLayout(action_row)
+1784:     def load_result(self, val_result):
+1785:         """加载校验结果"""
+1786:         self._val_result = val_result
+1787:         # 更新卡片
+1788:         self.card_total.set_value(val_result.total_count)
+1789:         self.card_normal.set_value(val_result.normal_count)
+1790:         self.card_issues.set_value(val_result.issue_count)
+1791:         self.card_critical.set_value(val_result.critical_count)
+1792:         self.card_warning.set_value(val_result.warning_count)
+1793:         self.card_info.set_value(val_result.info_count)
+1794:         # 构建显示列
+1795:         display_cols = [c for c in val_result.headers if not c.startswith("_")]
+1796:         clean_data = [
+1797:             {k: v for k, v in row.items() if not k.startswith("_")}
+1798:             for row in val_result.normalized_data
+1799:         ]
+1800:         # 加载表格
+1801:         self.table.load_data(clean_data, columns=display_cols, issues=val_result.issues)
+1802:         # 填充班级筛选
+1803:         self.class_combo.blockSignals(True)
+1804:         self.class_combo.clear()
+1805:         self.class_combo.addItem("全部")
+1806:         classes = set()
+1807:         for row in val_result.normalized_data:
+1808:             cls = row.get("班级", "")
+1809:             if cls:
+1810:                 classes.add(str(cls))
+1811:         for c in sorted(classes):
+1812:             self.class_combo.addItem(c)
+1813:         self.class_combo.blockSignals(False)
+1814:         # 清空详情
+1815:         self.detail_text.clear()
+1816:         self.message.show_message(
+1817:             f"已加载校验结果: {val_result.table_type_name}, "
+1818:             f"{val_result.total_count} 条数据, {val_result.issue_count} 条异常",
+1819:             "info",
+1820:             auto_hide_ms=5000,
+1821:         )
+1822:     def _on_row_clicked(self, row: int):
+1823:         """点击表格行，显示该行异常详情"""
+1824:         if not self._val_result:
+1825:             return
+1826:         data_row_index = row + 1  # 行号从 1 开始
+1827:         row_issues = [i for i in self._val_result.issues if i.row_index == 
+1828:     data_row_index]
+1829:         if not row_issues:
+1830:             row_data = self._val_result.normalized_data[row] if row < 
+1831:     len(self._val_result.normalized_data) else {}
+1832:             name = row_data.get("姓名", f"行{data_row_index}")
+1833:             self.detail_text.setHtml(
+1834:                 f"<h3>{name} (行 {data_row_index})</h3>"
+1835:                 f"<p style='color: #16a34a;'>该行数据正常，无异常</p>"
+1836:             )
+1837:             return
+1838:         name = row_issues[0].person_name
+1839:         html = f"<h3>{name} (行 {data_row_index})</h3>"
+1840:         html += f"<p style='color: #64748b;'>共 {len(row_issues)} 条异常</p><hr>"
+1841:         for issue in row_issues:
+1842:             color_map = {"严重错误": "#dc2626", "一般错误": "#d97706", "风险提示": "#2563eb"}
+1843:             color = color_map.get(issue.severity, "#475569")
+1844:             html += f"""
+1845:             <div style='margin: 8px 0; padding: 8px; background: #f8fafc; border-radius:
+1846:      6px; border-left: 3px solid {color};'>
+1847:                 <span style='color: {color}; font-weight: 
+1848:     bold;'>[{issue.severity}]</span>
+1849:                 <strong>{issue.field_name}</strong><br>
+1850:                 <span style='color: #64748b;'>原始值: {issue.original_value}</span><br>
+1851:                 <span>{issue.message}</span><br>
+1852:             """
+1853:             if issue.suggestion:
+1854:                 html += f"<span style='color: #16a34a;'>{issue.suggestion}</span><br>"
+1855:             if issue.rule_basis:
+1856:                 html += f"<span style='color: #94a3b8; font-size: 
+1857:     11px;'>{issue.rule_basis}</span>"
+1858:             html += "</div>"
+1859:         self.detail_text.setHtml(html)
+1860:     def _apply_filters(self):
+1861:         """应用全部筛选条件：异常级别、班级、搜索关键字"""
+1862:         if not self._val_result:
+1863:             return
+1864:         severity = self.severity_combo.currentText()
+1865:         class_name = self.class_combo.currentText()
+1866:         keyword = self.search_input.text().strip().lower()
+1867:         # 找出满足异常级别的行
+1868:         severity_rows = set()
+1869:         if severity != "全部":
+1870:             for issue in self._val_result.issues:
+1871:                 if issue.severity == severity:
+1872:                     severity_rows.add(issue.row_index - 1)
+1873:         else:
+1874:             severity_rows = set(range(len(self._val_result.normalized_data)))
+1875:         for r in range(self.table.rowCount()):
+1876:             if r >= len(self._val_result.normalized_data):
+1877:                 continue
+1878:             row_data = self._val_result.normalized_data[r]
+1879:             # 1. 班级筛选
+1880:             match_class = True
+1881:             if class_name != "全部":
+1882:                 match_class = str(row_data.get("班级", "")) == class_name
+1883:             # 2. 搜索关键字筛选 (姓名或学号)
+1884:             match_search = True
+1885:             if keyword:
+1886:                 name = str(row_data.get("姓名", "")).lower()
+1887:                 student_id = str(row_data.get("学号", "")).lower()
+1888:                 id_number = str(row_data.get("身份证号", "")).lower()
+1889:                 match_search = (keyword in name) or (keyword in student_id) or (keyword 
+1890:     in id_number)
+1891:             # 3. 异常级别筛选
+1892:             match_severity = r in severity_rows
+1893:             hide = not (match_class and match_search and match_severity)
+1894:             self.table.setRowHidden(r, hide)
+1895:     def _on_autofix(self):
+1896:         """一键修正低风险格式问题"""
+1897:         if not self._val_result:
+1898:             self.message.show_message("请先导入并校验文件", "warning", 3000)
+1899:             return
+1900:         # 扫描可修正项：利用规范化记录中的修正信息
+1901:         from core.normalizer import normalize_row, clean_text, normalize_date_field, 
+1902:     full_to_half
+1903:         fix_items = []
+1904:         for r, row in enumerate(self._val_result.original_data):
+1905:             row_index = r + 1
+1906:             person_name = str(row.get("姓名", "")).strip() or f"行{row_index}"
+1907:             for field_name, value in row.items():
+1908:                 if field_name.startswith("_") or value is None:
+1909:                     continue
+1910:                 original_str = str(value).strip() if value else ""
+1911:                 if not original_str:
+1912:                     continue
+1913:                 # 检查空格问题
+1914:                 if isinstance(value, str) and (value != value.strip() or "  " in value):
+1915:                     fixed = clean_text(value)
+1916:                     if fixed and fixed != original_str:
+1917:                         fix_items.append({
+1918:                             "row_index": row_index,
+1919:                             "person_name": person_name,
+1920:                             "field_name": field_name,
+1921:                             "original_value": value,
+1922:                             "fixed_value": fixed,
+1923:                             "fix_type": "去除多余空格",
+1924:                         })
+1925:                         continue
+1926:                 # 检查全角字符
+1927:                 if isinstance(value, str):
+1928:                     half = full_to_half(value)
+1929:                     if half != value:
+1930:                         fix_items.append({
+1931:                             "row_index": row_index,
+1932:                             "person_name": person_name,
+1933:                             "field_name": field_name,
+1934:                             "original_value": value,
+1935:                             "fixed_value": half.strip(),
+1936:                             "fix_type": "全角转半角",
+1937:                         })
+1938:                         continue
+1939:         if not fix_items:
+1940:             self.message.show_message("🎉 没有检测到可自动修正的格式问题", "success", 3000)
+1941:             return
+1942:         # 弹出预览对话框
+1943:         from ui.widgets.fix_preview_dialog import FixPreviewDialog
+1944:         dialog = FixPreviewDialog(fix_items, self)
+1945:         if dialog.exec() and dialog.accepted_fixes:
+1946:             self._apply_fixes(fix_items)
+1947:     def _apply_fixes(self, fix_items):
+1948:         """应用修正并重新校验"""
+1949:         # 修改 original_data 中对应的字段
+1950:         for item in fix_items:
+1951:             row_idx = item["row_index"] - 1
+1952:             if row_idx < len(self._val_result.original_data):
+1953:                 self._val_result.original_data[row_idx][item["field_name"]] = 
+1954:     item["fixed_value"]
+1955:         # 重新校验
+1956:         try:
+1957:             from app.import_service import ImportResult
+1958:             from app.validation_service import ValidationService
+1959:             import_result = ImportResult(
+1960:                 success=True,
+1961:                 file_name=self._val_result.file_name,
+1962:                 table_type=self._val_result.table_type,
+1963:                 table_type_name=self._val_result.table_type_name,
+1964:                 headers=self._val_result.headers,
+1965:                 data=self._val_result.original_data,
+1966:                 record_count=len(self._val_result.original_data),
+1967:             )
+1968:             val_svc = ValidationService()
+1969:             new_result = val_svc.validate(import_result)
+1970:             # 通知主窗口更新
+1971:             self.load_result(new_result)
+1972:             self._val_result = new_result
+1973:             # 通知发出信号以更新其他页面
+1974:             self.autofix_applied.emit(new_result)
+1975:             self.message.show_message(
+1976:                 f"已修正 {len(fix_items)} 处格式问题，重新校验完成",
+1977:                 "success",
+1978:                 auto_hide_ms=5000,
+1979:             )
+1980:         except Exception as e:
+1981:             self.message.show_message(f"修正后重新校验失败: {str(e)}", "error")
+1982:     def _export(self, export_type: str):
+1983:         """导出操作"""
+1984:         if not self._val_result:
+1985:             self.message.show_message("请先导入并校验文件", "warning", 3000)
+1986:             return
+1987:         directory = QFileDialog.getExistingDirectory(self, "选择导出目录")
+1988:         if not directory:
+1989:             return
+1990:         try:
+1991:             from app.export_service import ExportService
+1992:             export_svc = ExportService()
+1993:             if export_type == "normalized" or export_type == "marked" or export_type == 
+1994:     "issues":
+1995:                 result = export_svc.export_all(self._val_result, directory)
+1996:                 self.message.show_message(
+1997:                     f"导出成功: {result.message}",
+1998:                     "success",
+1999:                     auto_hide_ms=5000,
+2000:                 )
+2001:             else:
+2002:                 self.message.show_message("未知导出类型", "error", 3000)
+2003:         except Exception as e:
+2004:             self.message.show_message(f"导出失败: {str(e)}", "error")
+2005: # === 文件: ui/pages/validation_page.py 结束 ===
+2006: # === 文件: ui/theme.qss 开始 ===
+2007: /* ============================================================
+2008:    党务智检 — 统一样式表 (theme.qss)
+2009:    配色方案: 政企红主色 + 白色卡片 + 浅灰背景 (Red Government/Enterprise Style)
+2010:    ============================================================ */
+2011: /* ---------- 全局 ---------- */
+2012: QWidget {
+2013:     font-family: "Microsoft YaHei UI", "SimHei", "Segoe UI", sans-serif;
+2014:     font-size: 13px;
+2015:     color: #1e293b;
+2016: }
+2017: /* ---------- 防止系统级深色模式穿透 ---------- */
+2018: QMainWindow, QDialog, #content_area, QStackedWidget, QStackedWidget > QWidget, 
+2019:     QScrollArea, QScrollArea > QWidget, QScrollArea > QWidget > QWidget {
+2020:     background-color: #f8fafc;
+2021:     border: none;
+2022: }
+2023: /* ---------- 左侧导航栏 ---------- */
+2024: #nav_panel {
+2025:     background-color: #991b1b; /* 深红色主色调 */
+2026:     border: none;
+2027:     min-width: 220px;
+2028:     max-width: 220px;
+2029: }
+2030: #nav_title {
+2031:     color: #ffffff;
+2032:     font-size: 18px;
+2033:     font-weight: bold;
+2034:     padding: 24px 16px 8px 16px;
+2035:     letter-spacing: 2px;
+2036: }
+2037: #nav_subtitle {
+2038:     color: #fca5a5; /* 浅红色辅色 */
+2039:     font-size: 11px;
+2040:     padding: 0px 16px 20px 16px;
+2041: }
+2042: #nav_separator {
+2043:     background-color: #7f1d1d; /* 更深的红色作为分隔 */
+2044: }
+2045: #ver_label {
+2046:     color: #fca5a5;
+2047:     font-size: 11px;
+2048:     padding: 8px 16px;
+2049: }
+2050: /* 导航按钮 */
+2051: QPushButton#nav_btn {
+2052:     background-color: transparent;
+2053:     color: #fee2e2;
+2054:     border: none;
+2055:     border-radius: 6px;
+2056:     padding: 12px 16px;
+2057:     text-align: left;
+2058:     font-size: 14px;
+2059:     margin: 4px 12px;
+2060: }
+2061: QPushButton#nav_btn:hover {
+2062:     background-color: #7f1d1d;
+2063:     color: #ffffff;
+2064: }
+2065: QPushButton#nav_btn[active="true"] {
+2066:     background-color: #b91c1c;
+2067:     color: #ffffff;
+2068:     font-weight: bold;
+2069:     border-left: 4px solid #ffffff;
+2070:     border-radius: 4px;
+2071: }
+2072: /* ---------- 内容区域 ---------- */
+2073: #content_area {
+2074:     background-color: #f1f5f9;
+2075: }
+2076: #page_header {
+2077:     font-size: 22px;
+2078:     font-weight: bold;
+2079:     color: #0f172a;
+2080:     padding: 8px 0px;
+2081: }
+2082: #page_subheader {
+2083:     font-size: 13px;
+2084:     color: #64748b;
+2085:     padding: 0px 0px 12px 0px;
+2086: }
+2087: /* ---------- 页面独立小节标题 ---------- */
+2088: #section_title {
+2089:     font-size: 15px;
+2090:     font-weight: bold;
+2091:     color: #334155;
+2092:     padding-left: 8px;
+2093:     border-left: 4px solid #b91c1c;
+2094:     margin-top: 12px;
+2095:     margin-bottom: 4px;
+2096: }
+2097: /* ---------- 彻底重写的通用卡片 (政企高级质感) ---------- */
+2098: QFrame#stat_card {
+2099:     background-color: #ffffff;
+2100:     border: none;
+2101:     border-top: 4px solid #991b1b; /* 统一的沉稳政府红顶线，取代过去的彩虹边线 */
+2102:     border-radius: 6px;
+2103:     border-bottom: 1px solid #e2e8f0;
+2104:     border-left: 1px solid #e2e8f0;
+2105:     border-right: 1px solid #e2e8f0;
+2106: }
+2107: QFrame#stat_card:hover {
+2108:     border-top: 4px solid #dc2626; /* 悬浮时顶线高亮 */
+2109:     background-color: #fafafa;
+2110: }
+2111: QFrame#stat_card #card_value {
+2112:     font-size: 38px;
+2113:     font-weight: bold;
+2114:     color: #0f172a;
+2115:     font-family: "Arial", "Open Sans", "Microsoft YaHei UI", sans-serif;
+2116:     letter-spacing: 1px;
+2117:     padding-top: 8px;
+2118: }
+2119: QFrame#stat_card #card_title {
+2120:     font-size: 14px;
+2121:     color: #475569;
+2122:     font-weight: bold;
+2123: }
+2124: QFrame#stat_card #card_icon {
+2125:     font-size: 20px;
+2126:     color: #94a3b8;
+2127: }
+2128: QFrame#stat_card #card_trend_up {
+2129:     color: #dc2626;
+2130:     font-size: 12px;
+2131:     font-weight: bold;
+2132: }
+2133: QFrame#stat_card #card_trend_down {
+2134:     color: #16a34a;
+2135:     font-size: 12px;
+2136:     font-weight: bold;
+2137: }
+2138: /* 清除过去的变色卡片机制，强制统一成专业风的边界 */
+2139: QFrame#stat_card[variant="blue"], QFrame#stat_card[variant="green"],
+2140: QFrame#stat_card[variant="red"], QFrame#stat_card[variant="amber"],
+2141: QFrame#stat_card[variant="purple"] { border-left: 1px solid #e2e8f0; }
+2142: /* ---------- 按钮 ---------- */
+2143: QPushButton#primary_btn {
+2144:     background-color: #dc2626; /* 政企红 */
+2145:     color: #ffffff;
+2146:     border: none;
+2147:     border-radius: 4px;
+2148:     padding: 10px 24px;
+2149:     font-size: 13px;
+2150:     font-weight: bold;
+2151:     min-height: 28px;
+2152: }
+2153: QPushButton#primary_btn:hover {
+2154:     background-color: #ef4444;
+2155: }
+2156: QPushButton#primary_btn:pressed {
+2157:     background-color: #b91c1c;
+2158: }
+2159: QPushButton#primary_btn:disabled {
+2160:     background-color: #fca5a5;
+2161:     color: #fef2f2;
+2162: }
+2163: QPushButton#secondary_btn {
+2164:     background-color: #ffffff;
+2165:     color: #475569;
+2166:     border: 1px solid #cbd5e1;
+2167:     border-radius: 4px;
+2168:     padding: 10px 24px;
+2169:     font-size: 13px;
+2170:     min-height: 28px;
+2171: }
+2172: QPushButton#secondary_btn:hover {
+2173:     background-color: #f8fafc;
+2174:     border-color: #94a3b8;
+2175:     color: #0f172a;
+2176: }
+2177: QPushButton#secondary_btn:pressed {
+2178:     background-color: #f1f5f9;
+2179: }
+2180: QPushButton#success_btn {
+2181:     background-color: #16a34a;
+2182:     color: #ffffff;
+2183:     border: none;
+2184:     border-radius: 4px;
+2185:     padding: 10px 24px;
+2186:     font-size: 13px;
+2187:     font-weight: bold;
+2188:     min-height: 28px;
+2189: }
+2190: QPushButton#success_btn:hover {
+2191:     background-color: #22c55e;
+2192: }
+2193: QPushButton#success_btn:pressed {
+2194:     background-color: #15803d;
+2195: }
+2196: QPushButton#danger_btn {
+2197:     background-color: #b91c1c;
+2198:     color: #ffffff;
+2199:     border: none;
+2200:     border-radius: 4px;
+2201:     padding: 10px 24px;
+2202:     font-size: 13px;
+2203:     font-weight: bold;
+2204:     min-height: 28px;
+2205: }
+2206: QPushButton#danger_btn:hover {
+2207:     background-color: #dc2626;
+2208: }
+2209: /* ---------- 表格 ---------- */
+2210: QTableWidget, QTreeWidget {
+2211:     background-color: #ffffff;
+2212:     border: 1px solid #e2e8f0;
+2213:     border-radius: 6px;
+2214:     gridline-color: #f1f5f9;
+2215:     selection-background-color: #fee2e2; /* 浅红选中 */
+2216:     selection-color: #991b1b;
+2217:     alternate-background-color: #fcfcfc;
+2218: }
+2219: QTableWidget::item, QTreeWidget::item {
+2220:     padding: 8px 12px;
+2221:     border: none;
+2222: }
+2223: QTableWidget::item:selected, QTreeWidget::item:selected {
+2224:     background-color: #fee2e2;
+2225:     color: #991b1b;
+2226:     font-weight: bold;
+2227: }
+2228: QHeaderView::section {
+2229:     background-color: #f8fafc;
+2230:     color: #1e293b;
+2231:     font-weight: bold;
+2232:     padding: 10px 12px;
+2233:     border: none;
+2234:     border-bottom: 2px solid #dc2626; /* 表头红线，增强政企感 */
+2235:     border-right: 1px solid #e2e8f0;
+2236:     font-size: 13px;
+2237: }
+2238: QHeaderView::section:hover {
+2239:     background-color: #f1f5f9;
+2240: }
+2241: /* ---------- 滚动条 ---------- */
+2242: QScrollBar:vertical {
+2243:     background: #f1f5f9;
+2244:     width: 8px;
+2245:     border-radius: 4px;
+2246:     margin: 0;
+2247: }
+2248: QScrollBar::handle:vertical {
+2249:     background: #cbd5e1;
+2250:     min-height: 30px;
+2251:     border-radius: 4px;
+2252: }
+2253: QScrollBar::handle:vertical:hover {
+2254:     background: #94a3b8;
+2255: }
+2256: QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+2257:     height: 0px;
+2258: }
+2259: QScrollBar:horizontal {
+2260:     background: #f1f5f9;
+2261:     height: 8px;
+2262:     border-radius: 4px;
+2263:     margin: 0;
+2264: }
+2265: QScrollBar::handle:horizontal {
+2266:     background: #cbd5e1;
+2267:     min-width: 30px;
+2268:     border-radius: 4px;
+2269: }
+2270: QScrollBar::handle:horizontal:hover {
+2271:     background: #94a3b8;
+2272: }
+2273: QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
+2274:     width: 0px;
+2275: }
+2276: /* ---------- 输入框 ---------- */
+2277: QLineEdit, QSpinBox, QDoubleSpinBox {
+2278:     background-color: #ffffff;
+2279:     border: 1px solid #cbd5e1;
+2280:     border-radius: 4px;
+2281:     padding: 6px 10px;
+2282:     font-size: 13px;
+2283: }
+2284: QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus {
+2285:     border-color: #dc2626;
+2286:     outline: none;
+2287: }
+2288: /* ---------- 下拉框 ---------- */
+2289: QComboBox {
+2290:     background-color: #ffffff;
+2291:     border: 1px solid #cbd5e1;
+2292:     border-radius: 4px;
+2293:     padding: 6px 10px;
+2294:     font-size: 13px;
+2295:     min-height: 22px;
+2296: }
+2297: QComboBox:hover {
+2298:     border-color: #fca5a5;
+2299: }
+2300: QComboBox:focus {
+2301:     border-color: #dc2626;
+2302: }
+2303: QComboBox::drop-down {
+2304:     border: none;
+2305:     width: 30px;
+2306: }
+2307: QComboBox::down-arrow {
+2308:     image: none;
+2309:     border-left: 5px solid transparent;
+2310:     border-right: 5px solid transparent;
+2311:     border-top: 6px solid #64748b;
+2312:     margin-right: 10px;
+2313: }
+2314: QComboBox QAbstractItemView {
+2315:     background-color: #ffffff;
+2316:     border: 1px solid #e2e8f0;
+2317:     border-radius: 4px;
+2318:     selection-background-color: #fee2e2;
+2319:     selection-color: #991b1b;
+2320:     padding: 4px;
+2321: }
+2322: /* ---------- 复选框 ---------- */
+2323: QCheckBox {
+2324:     spacing: 8px;
+2325:     font-size: 13px;
+2326: }
+2327: QCheckBox::indicator {
+2328:     width: 16px;
+2329:     height: 16px;
+2330:     border: 1px solid #cbd5e1;
+2331:     border-radius: 3px;
+2332:     background-color: #ffffff;
+2333: }
+2334: QCheckBox::indicator:checked {
+2335:     background-color: #dc2626;
+2336:     border-color: #dc2626;
+2337:     image: url(none); /* 默认系统会对勾，此处仅上色 */
+2338: }
+2339: QCheckBox::indicator:hover {
+2340:     border-color: #fca5a5;
+2341: }
+2342: /* ---------- 进度条 ---------- */
+2343: QProgressBar {
+2344:     background-color: #e2e8f0;
+2345:     border: none;
+2346:     border-radius: 4px;
+2347:     height: 14px;
+2348:     text-align: center;
+2349:     font-size: 11px;
+2350:     color: #1e293b;
+2351:     font-weight: bold;
+2352: }
+2353: QProgressBar::chunk {
+2354:     background-color: #dc2626;
+2355:     border-radius: 4px;
+2356: }
+2357: /* ---------- 标签页 ---------- */
+2358: QTabWidget::pane {
+2359:     background-color: #ffffff;
+2360:     border: 1px solid #e2e8f0;
+2361:     border-radius: 6px;
+2362:     padding: 8px;
+2363: }
+2364: QTabBar::tab {
+2365:     background-color: transparent;
+2366:     color: #64748b;
+2367:     padding: 8px 16px;
+2368:     margin-right: 4px;
+2369:     border-bottom: 2px solid transparent;
+2370:     font-size: 14px;
+2371: }
+2372: QTabBar::tab:selected {
+2373:     color: #dc2626;
+2374:     border-bottom: 2px solid #dc2626;
+2375:     font-weight: bold;
+2376: }
+2377: QTabBar::tab:hover {
+2378:     color: #1e293b;
+2379: }
+2380: /* ---------- 分组框 ---------- */
+2381: QGroupBox {
+2382:     background-color: #ffffff;
+2383:     border: 1px solid #e2e8f0;
+2384:     border-radius: 6px;
+2385:     margin-top: 12px;
+2386:     padding: 16px;
+2387:     padding-top: 28px;
+2388: }
+2389: QGroupBox::title {
+2390:     subcontrol-origin: margin;
+2391:     subcontrol-position: top left;
+2392:     padding: 4px 12px;
+2393:     color: #991b1b;
+2394:     font-weight: bold;
+2395: }
+2396: /* ---------- 工具提示 ---------- */
+2397: QToolTip {
+2398:     background-color: #1e293b;
+2399:     color: #ffffff;
+2400:     border: none;
+2401:     border-radius: 4px;
+2402:     padding: 8px 12px;
+2403:     font-size: 12px;
+2404: }
+2405: /* ---------- 文件拖拽区域 ---------- */
+2406: QFrame#drop_zone {
+2407:     background-color: #f8fafc;
+2408:     border: 2px dashed #cbd5e1;
+2409:     border-radius: 8px;
+2410:     min-height: 160px;
+2411: }
+2412: QFrame#drop_zone:hover {
+2413:     border-color: #fca5a5;
+2414:     background-color: #fef2f2;
+2415: }
+2416: QFrame#drop_zone[drag_active="true"] {
+2417:     border-color: #dc2626;
+2418:     background-color: #fee2e2;
+2419: }
+2420: QFrame#drop_zone #drop_icon {
+2421:     font-size: 36px;
+2422:     color: #94a3b8;
+2423: }
+2424: QFrame#drop_zone #drop_text {
+2425:     font-size: 14px;
+2426:     color: #475569;
+2427: }
+2428: QFrame#drop_zone #drop_hint {
+2429:     font-size: 12px;
+2430:     color: #94a3b8;
+2431: }
+2432: /* ---------- 消息面板 ---------- */
+2433: QFrame#message_panel {
+2434:     background-color: #ffffff;
+2435:     border: 1px solid #e2e8f0;
+2436:     border-radius: 6px;
+2437:     padding: 12px;
+2438: }
+2439: QFrame#message_info {
+2440:     background-color: #eff6ff;
+2441:     border: 1px solid #bfdbfe;
+2442:     border-radius: 6px;
+2443:     padding: 12px;
+2444: }
+2445: QFrame#message_success {
+2446:     background-color: #f0fdf4;
+2447:     border: 1px solid #bbf7d0;
+2448:     border-radius: 6px;
+2449:     padding: 12px;
+2450: }
+2451: QFrame#message_warning {
+2452:     background-color: #fffbeb;
+2453:     border: 1px solid #fde68a;
+2454:     border-radius: 6px;
+2455:     padding: 12px;
+2456: }
+2457: QFrame#message_error {
+2458:     background-color: #fef2f2;
+2459:     border: 1px solid #fecaca;
+2460:     border-radius: 6px;
+2461:     padding: 12px;
+2462: }
+2463: /* ---------- 状态栏 ---------- */
+2464: QStatusBar {
+2465:     background-color: #ffffff;
+2466:     border-top: 1px solid #e2e8f0;
+2467:     color: #64748b;
+2468:     font-size: 12px;
+2469:     padding: 4px 16px;
+2470: }
+2471: /* ---------- 标签变体 ---------- */
+2472: QLabel#severity_critical {
+2473:     background-color: #fef2f2;
+2474:     color: #dc2626;
+2475:     border: 1px solid #fecaca;
+2476:     border-radius: 4px;
+2477:     padding: 2px 8px;
+2478:     font-size: 11px;
+2479:     font-weight: bold;
+2480: }
+2481: QLabel#severity_warning {
+2482:     background-color: #fffbeb;
+2483:     color: #d97706;
+2484:     border: 1px solid #fde68a;
+2485:     border-radius: 4px;
+2486:     padding: 2px 8px;
+2487:     font-size: 11px;
+2488:     font-weight: bold;
+2489: }
+2490: QLabel#severity_info {
+2491:     background-color: #eff6ff;
+2492:     color: #2563eb;
+2493:     border: 1px solid #bfdbfe;
+2494:     border-radius: 4px;
+2495:     padding: 2px 8px;
+2496:     font-size: 11px;
+2497:     font-weight: bold;
+2498: }
+2499: /* 新增或覆盖的通用字体大小，供所有原本内联样式的地方生效 */
+2500: QLabel {
+2501:     font-size: 13px;
+2502: }
+2503: # === 文件: ui/theme.qss 结束 ===
+2504: # === 文件: ui/widgets/__init__.py 开始 ===
+2505: # ui/widgets — 通用组件
+2506: # === 文件: ui/widgets/__init__.py 结束 ===
+2507: # === 文件: ui/widgets/file_picker.py 开始 ===
+2508: """
+2509: file_picker.py — 拖拽+点击文件选择器组件
+2510: 支持拖拽导入和点击选择 Excel 文件。
+2511: """
+2512: from PySide6.QtWidgets import (
+2513:     QFrame, QVBoxLayout, QLabel, QPushButton, QFileDialog, QHBoxLayout,
+2514: )
+2515: from PySide6.QtCore import Qt, Signal
+2516: class FilePicker(QFrame):
+2517:     """文件选择器组件（拖拽+点击）"""
+2518:     files_selected = Signal(list)  # 选中文件路径列表
+2519:     def __init__(self, parent=None):
+2520:         super().__init__(parent)
+2521:         self.setObjectName("drop_zone")
+2522:         self.setAcceptDrops(True)
+2523:         self.setMinimumHeight(180)
+2524:         layout = QVBoxLayout(self)
+2525:         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+2526:         layout.setSpacing(8)
+2527:         # 图标
+2528:         icon_label = QLabel("")
+2529:         icon_label.setObjectName("drop_icon")
+2530:         icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+2531:         layout.addWidget(icon_label)
+2532:         # 主提示
+2533:         text_label = QLabel("拖拽 Excel 文件到此处")
+2534:         text_label.setObjectName("drop_text")
+2535:         text_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+2536:         layout.addWidget(text_label)
+2537:         # 副提示
+2538:         hint_label = QLabel("支持 .xlsx 格式，可批量导入多个文件")
+2539:         hint_label.setObjectName("drop_hint")
+2540:         hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+2541:         layout.addWidget(hint_label)
+2542:         # 按钮
+2543:         btn_row = QHBoxLayout()
+2544:         btn_row.setAlignment(Qt.AlignmentFlag.AlignCenter)
+2545:         select_btn = QPushButton("选择文件")
+2546:         select_btn.setObjectName("primary_btn")
+2547:         select_btn.setFixedWidth(140)
+2548:         select_btn.clicked.connect(self._on_select)
+2549:         btn_row.addWidget(select_btn)
+2550:         layout.addLayout(btn_row)
+2551:     def _on_select(self):
+2552:         """点击选择文件"""
+2553:         files, _ = QFileDialog.getOpenFileNames(
+2554:             self,
+2555:             "选择 Excel 文件",
+2556:             "",
+2557:             "Excel 文件 (*.xlsx *.xls);;所有文件 (*)",
+2558:         )
+2559:         if files:
+2560:             self.files_selected.emit(files)
+2561:     # ---- 拖拽事件 ----
+2562:     def dragEnterEvent(self, event):
+2563:         if event.mimeData().hasUrls():
+2564:             urls = event.mimeData().urls()
+2565:             has_excel = any(
+2566:                 u.toLocalFile().lower().endswith(('.xlsx', '.xls'))
+2567:                 for u in urls
+2568:             )
+2569:             if has_excel:
+2570:                 event.acceptProposedAction()
+2571:                 self.setProperty("drag_active", True)
+2572:                 self.style().unpolish(self)
+2573:                 self.style().polish(self)
+2574:                 return
+2575:         event.ignore()
+2576:     def dragLeaveEvent(self, event):
+2577:         self.setProperty("drag_active", False)
+2578:         self.style().unpolish(self)
+2579:         self.style().polish(self)
+2580:     def dropEvent(self, event):
+2581:         self.setProperty("drag_active", False)
+2582:         self.style().unpolish(self)
+2583:         self.style().polish(self)
+2584:         files = []
+2585:         for url in event.mimeData().urls():
+2586:             path = url.toLocalFile()
+2587:             if path.lower().endswith(('.xlsx', '.xls')):
+2588:                 files.append(path)
+2589:         if files:
+2590:             self.files_selected.emit(files)
+2591: # === 文件: ui/widgets/file_picker.py 结束 ===
+2592: # === 文件: ui/widgets/fix_preview_dialog.py 开始 ===
+2593: """
+2594: fix_preview_dialog.py — 一键修正预览对话框
+2595: 展示修正前 vs 修正后的对比，确认后执行修正。
+2596: """
+2597: from PySide6.QtWidgets import (
+2598:     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+2599:     QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
+2600: )
+2601: from PySide6.QtCore import Qt
+2602: from PySide6.QtGui import QColor, QBrush
+2603: from typing import List, Dict, Any
+2604: class FixPreviewDialog(QDialog):
+2605:     """修正预览对话框"""
+2606:     def __init__(self, fix_items: List[Dict[str, Any]], parent=None):
+2607:         """
+2608:         Args:
+2609:             fix_items: 可修正项列表，每项包含:
+2610:                 - row_index: 行号
+2611:                 - person_name: 姓名
+2612:                 - field_name: 字段名
+2613:                 - original_value: 原始值
+2614:                 - fixed_value: 修正后的值
+2615:                 - fix_type: 修正类型描述
+2616:         """
+2617:         super().__init__(parent)
+2618:         self.fix_items = fix_items
+2619:         self.accepted_fixes = False
+2620:         self._init_ui()
+2621:     def _init_ui(self):
+2622:         self.setWindowTitle("一键修正预览")
+2623:         self.setMinimumSize(800, 500)
+2624:         self.resize(900, 560)
+2625:         layout = QVBoxLayout(self)
+2626:         layout.setContentsMargins(20, 16, 20, 16)
+2627:         layout.setSpacing(12)
+2628:         # 标题
+2629:         title = QLabel(f"共检测到 {len(self.fix_items)} 处可自动修正的格式问题")
+2630:         layout.addWidget(title)
+2631:         hint = QLabel("以下是修正前后的对比预览，确认无误后点击「确认修正」：")
+2632:         layout.addWidget(hint)
+2633:         # 对比表格
+2634:         self.table = QTableWidget()
+2635:         self.table.setColumnCount(6)
+2636:         self.table.setHorizontalHeaderLabels([
+2637:             "行号", "姓名", "字段", "修正类型", "修正前", "修正后"
+2638:         ])
+2639:         self.table.setAlternatingRowColors(True)
+2640:         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+2641:         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+2642:         self.table.verticalHeader().setVisible(False)
+2643:         self.table.horizontalHeader().setStretchLastSection(True)
+2644:         
+2645:     self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactiv
+2646:     e)
+2647:         self.table.setColumnWidth(0, 50)
+2648:         self.table.setColumnWidth(1, 80)
+2649:         self.table.setColumnWidth(2, 120)
+2650:         self.table.setColumnWidth(3, 120)
+2651:         self.table.setColumnWidth(4, 180)
+2652:         self.table.setRowCount(len(self.fix_items))
+2653:         for row, item in enumerate(self.fix_items):
+2654:             self.table.setItem(row, 0, QTableWidgetItem(str(item.get("row_index", ""))))
+2655:             self.table.setItem(row, 1, QTableWidgetItem(str(item.get("person_name", 
+2656:     ""))))
+2657:             self.table.setItem(row, 2, QTableWidgetItem(str(item.get("field_name", 
+2658:     ""))))
+2659:             self.table.setItem(row, 3, QTableWidgetItem(str(item.get("fix_type", ""))))
+2660:             # 修正前 — 红色底
+2661:             before_item = QTableWidgetItem(str(item.get("original_value", "")))
+2662:             before_item.setBackground(QBrush(QColor("#fecaca")))
+2663:             before_item.setForeground(QBrush(QColor("#991b1b")))
+2664:             self.table.setItem(row, 4, before_item)
+2665:             # 修正后 — 绿色底
+2666:             after_item = QTableWidgetItem(str(item.get("fixed_value", "")))
+2667:             after_item.setBackground(QBrush(QColor("#bbf7d0")))
+2668:             after_item.setForeground(QBrush(QColor("#166534")))
+2669:             self.table.setItem(row, 5, after_item)
+2670:         layout.addWidget(self.table, 1)
+2671:         # 按钮
+2672:         btn_row = QHBoxLayout()
+2673:         btn_row.addStretch()
+2674:         btn_cancel = QPushButton("取消")
+2675:         btn_cancel.setObjectName("secondary_btn")
+2676:         btn_cancel.setFixedWidth(100)
+2677:         btn_cancel.clicked.connect(self.reject)
+2678:         btn_row.addWidget(btn_cancel)
+2679:         btn_confirm = QPushButton(f"确认修正 ({len(self.fix_items)} 处)")
+2680:         btn_confirm.setObjectName("primary_btn")
+2681:         btn_confirm.setFixedWidth(180)
+2682:         btn_confirm.clicked.connect(self._on_confirm)
+2683:         btn_row.addWidget(btn_confirm)
+2684:         layout.addLayout(btn_row)
+2685:     def _on_confirm(self):
+2686:         self.accepted_fixes = True
+2687:         self.accept()
+2688: # === 文件: ui/widgets/fix_preview_dialog.py 结束 ===
+2689: # === 文件: ui/widgets/message_panel.py 开始 ===
+2690: """
+2691: message_panel.py — 消息/提示面板组件
+2692: 支持 info / success / warning / error 四种样式。
+2693: """
+2694: from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel
+2695: from PySide6.QtCore import Qt, QTimer
+2696: ICONS = {
+2697:     "info": "",
+2698:     "success": "",
+2699:     "warning": "",
+2700:     "error": "",
+2701: }
+2702: OBJECT_NAMES = {
+2703:     "info": "message_info",
+2704:     "success": "message_success",
+2705:     "warning": "message_warning",
+2706:     "error": "message_error",
+2707: }
+2708: class MessagePanel(QFrame):
+2709:     """消息/提示面板"""
+2710:     def __init__(self, parent=None):
+2711:         super().__init__(parent)
+2712:         self.setObjectName("message_panel")
+2713:         self.hide()
+2714:         layout = QHBoxLayout(self)
+2715:         layout.setContentsMargins(12, 8, 12, 8)
+2716:         layout.setSpacing(8)
+2717:         self._icon_label = QLabel()
+2718:         self._icon_label.setFixedWidth(24)
+2719:         self._icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+2720:         layout.addWidget(self._icon_label)
+2721:         self._text_label = QLabel()
+2722:         self._text_label.setWordWrap(True)
+2723:         layout.addWidget(self._text_label, 1)
+2724:         self._timer = QTimer(self)
+2725:         self._timer.setSingleShot(True)
+2726:         self._timer.timeout.connect(self.hide)
+2727:     def show_message(self, text: str, level: str = "info", auto_hide_ms: int = 0):
+2728:         """
+2729:         显示消息。
+2730:         Args:
+2731:             text: 消息文本
+2732:             level: 消息级别 (info/success/warning/error)
+2733:             auto_hide_ms: 自动隐藏时间（毫秒），0 表示不自动隐藏
+2734:         """
+2735:         self._icon_label.setText(ICONS.get(level, ""))
+2736:         self._text_label.setText(text)
+2737:         self.setObjectName(OBJECT_NAMES.get(level, "message_info"))
+2738:         self.style().unpolish(self)
+2739:         self.style().polish(self)
+2740:         self.show()
+2741:         if auto_hide_ms > 0:
+2742:             self._timer.start(auto_hide_ms)
+2743:     def clear_message(self):
+2744:         """清除消息"""
+2745:         self._timer.stop()
+2746:         self.hide()
+2747: # === 文件: ui/widgets/message_panel.py 结束 ===
+2748: # === 文件: ui/widgets/result_table.py 开始 ===
+2749: """
+2750: result_table.py — 可高亮、可筛选的数据表格组件
+2751: 用于展示校验结果、问题清单等带异常标注的数据表格。
+2752: """
+2753: from PySide6.QtWidgets import (
+2754:     QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
+2755: )
+2756: from PySide6.QtCore import Qt, Signal
+2757: from PySide6.QtGui import QColor, QBrush
+2758: from typing import List, Dict, Any, Optional, Set
+2759: # 异常高亮颜色
+2760: SEVERITY_COLORS = {
+2761:     "严重错误": QColor("#fecaca"),   # 红
+2762:     "一般错误": QColor("#fde68a"),   # 黄
+2763:     "风险提示": QColor("#bfdbfe"),   # 蓝
+2764: }
+2765: SEVERITY_TEXT_COLORS = {
+2766:     "严重错误": QColor("#991b1b"),
+2767:     "一般错误": QColor("#92400e"),
+2768:     "风险提示": QColor("#1e40af"),
+2769: }
+2770: class ResultTable(QTableWidget):
+2771:     """可高亮、可筛选的数据表格"""
+2772:     row_clicked = Signal(int)  # 点击行号
+2773:     def __init__(self, parent=None):
+2774:         super().__init__(parent)
+2775:         self.setAlternatingRowColors(True)
+2776:         self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+2777:         self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+2778:         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+2779:         self.verticalHeader().setVisible(False)
+2780:         self.horizontalHeader().setStretchLastSection(True)
+2781:         self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+2782:         self.horizontalHeader().setMinimumSectionSize(60)
+2783:         self.setSortingEnabled(True)
+2784:         self.cellClicked.connect(lambda row, _: self.row_clicked.emit(row))
+2785:         self._issue_cells: Set[tuple] = set()  # (row, col) 有异常的单元格
+2786:     def load_data(
+2787:         self,
+2788:         data: List[Dict[str, Any]],
+2789:         columns: Optional[List[str]] = None,
+2790:         issues: Optional[list] = None,
+2791:     ):
+2792:         """
+2793:         加载数据到表格。
+2794:         Args:
+2795:             data: 数据列表
+2796:             columns: 显示的列名列表（可选，默认全部）
+2797:             issues: 异常列表（用于高亮）
+2798:         """
+2799:         self.setSortingEnabled(False)
+2800:         self.clearContents()
+2801:         self._issue_cells.clear()
+2802:         if not data:
+2803:             self.setRowCount(0)
+2804:             self.setColumnCount(0)
+2805:             return
+2806:         # 确定列
+2807:         if columns:
+2808:             cols = columns
+2809:         else:
+2810:             cols = []
+2811:             for row in data:
+2812:                 for k in row.keys():
+2813:                     if k not in cols and not k.startswith("_"):
+2814:                         cols.append(k)
+2815:         self.setColumnCount(len(cols))
+2816:         self.setHorizontalHeaderLabels(cols)
+2817:         self.setRowCount(len(data))
+2818:         # 构建异常索引: (row_index, field_name) -> severity
+2819:         issue_map = {}
+2820:         issue_rows = set()
+2821:         if issues:
+2822:             for issue in issues:
+2823:                 key = (issue.row_index, issue.field_name)
+2824:                 issue_map[key] = issue.severity
+2825:                 issue_rows.add(issue.row_index)
+2826:         # 填充数据
+2827:         for r, row in enumerate(data):
+2828:             data_row_index = r + 1  # 数据行号从 1 开始
+2829:             for c, col_name in enumerate(cols):
+2830:                 value = row.get(col_name, "")
+2831:                 if value is None:
+2832:                     value = ""
+2833:                 item = QTableWidgetItem(str(value))
+2834:                 item.setTextAlignment(Qt.AlignmentFlag.AlignVCenter | 
+2835:     Qt.AlignmentFlag.AlignLeft)
+2836:                 # 检查该单元格是否有异常
+2837:                 issue_key = (data_row_index, col_name)
+2838:                 if issue_key in issue_map:
+2839:                     severity = issue_map[issue_key]
+2840:                     bg = SEVERITY_COLORS.get(severity, QColor("#ffffff"))
+2841:                     fg = SEVERITY_TEXT_COLORS.get(severity, QColor("#000000"))
+2842:                     item.setBackground(QBrush(bg))
+2843:                     item.setForeground(QBrush(fg))
+2844:                     self._issue_cells.add((r, c))
+2845:                 elif data_row_index in issue_rows:
+2846:                     # 该行有异常，整行淡色标记
+2847:                     item.setBackground(QBrush(QColor("#fef2f2")))
+2848:                 self.setItem(r, c, item)
+2849:         self.setSortingEnabled(True)
+2850:         # 自动调整列宽
+2851:         for c in range(min(len(cols), 5)):
+2852:             self.resizeColumnToContents(c)
+2853:     def highlight_row(self, row: int, color: QColor = QColor("#dbeafe")):
+2854:         """高亮指定行"""
+2855:         for c in range(self.columnCount()):
+2856:             item = self.item(row, c)
+2857:             if item and (row, c) not in self._issue_cells:
+2858:                 item.setBackground(QBrush(color))
+2859:     def filter_by_severity(self, severity: Optional[str], issues: list):
+2860:         """按异常级别筛选显示行"""
+2861:         if not severity:
+2862:             # 显示所有行
+2863:             for r in range(self.rowCount()):
+2864:                 self.setRowHidden(r, False)
+2865:             return
+2866:         visible_rows = set()
+2867:         for issue in issues:
+2868:             if issue.severity == severity:
+2869:                 visible_rows.add(issue.row_index - 1)  # 转0-indexed
+2870:         for r in range(self.rowCount()):
+2871:             self.setRowHidden(r, r not in visible_rows)
+2872: # === 文件: ui/widgets/result_table.py 结束 ===
+2873: # === 文件: ui/widgets/stat_card.py 开始 ===
+2874: """
+2875: stat_card.py — 统计卡片组件
+2876: 可配置的统计卡片，支持数字+标题+图标+趋势指示。
+2877: """
+2878: from PySide6.QtWidgets import QFrame, QVBoxLayout, QHBoxLayout, QLabel
+2879: from PySide6.QtCore import Qt
+2880: class StatCard(QFrame):
+2881:     """统计卡片组件"""
+2882:     def __init__(
+2883:         self,
+2884:         title: str = "",
+2885:         value: str = "0",
+2886:         icon: str = "",
+2887:         variant: str = "blue",
+2888:         trend: str = "",
+2889:         parent=None,
+2890:     ):
+2891:         super().__init__(parent)
+2892:         self.setObjectName("stat_card")
+2893:         self.setProperty("variant", variant)
+2894:         self.setCursor(Qt.CursorShape.PointingHandCursor)
+2895:         layout = QVBoxLayout(self)
+2896:         layout.setContentsMargins(20, 16, 20, 16)
+2897:         layout.setSpacing(8)
+2898:         # 顶部: 标题 + 可选组件
+2899:         top_row = QHBoxLayout()
+2900:         self._title_label = QLabel(title)
+2901:         self._title_label.setObjectName("card_title")
+2902:         top_row.addWidget(self._title_label)
+2903:         top_row.addStretch()
+2904:         self._icon_label = QLabel(icon)
+2905:         self._icon_label.setObjectName("card_icon")
+2906:         if not icon:
+2907:             self._icon_label.hide()
+2908:         top_row.addWidget(self._icon_label)
+2909:         layout.addLayout(top_row)
+2910:         # 中间: 大字号数值
+2911:         self._value_label = QLabel(str(value))
+2912:         self._value_label.setObjectName("card_value")
+2913:         self._value_label.setAlignment(Qt.AlignmentFlag.AlignLeft | 
+2914:     Qt.AlignmentFlag.AlignVCenter)
+2915:         layout.addWidget(self._value_label)
+2916:         # 底部: 趋势或留白
+2917:         if trend:
+2918:             self._trend_label = QLabel(trend)
+2919:             if trend.startswith("+") or trend.startswith("↑"):
+2920:                 self._trend_label.setObjectName("card_trend_up")
+2921:             else:
+2922:                 self._trend_label.setObjectName("card_trend_down")
+2923:             layout.addWidget(self._trend_label)
+2924:         else:
+2925:             self._trend_label = None
+2926:             layout.addStretch()
+2927:     def set_value(self, value):
+2928:         """更新数值"""
+2929:         self._value_label.setText(str(value))
+2930:     def set_trend(self, trend: str):
+2931:         """更新趋势"""
+2932:         if self._trend_label:
+2933:             self._trend_label.setText(trend)
+2934:             if trend.startswith("+") or trend.startswith("↑"):
+2935:                 self._trend_label.setObjectName("card_trend_up")
+2936:             else:
+2937:                 self._trend_label.setObjectName("card_trend_down")
+2938:             self._trend_label.style().unpolish(self._trend_label)
+2939:             self._trend_label.style().polish(self._trend_label)
+2940:     def set_icon(self, icon: str):
+2941:         """更新图标"""
+2942:         if icon:
+2943:             self._icon_label.setText(icon)
+2944:             self._icon_label.show()
+2945:         else:
+2946:             self._icon_label.hide()
+2947: # === 文件: ui/widgets/stat_card.py 结束 ===
+2948: # === 文件: 党务智检.spec 开始 ===
+2949: # -*- mode: python ; coding: utf-8 -*-
+2950: a = Analysis(
+2951:     ['C:\\Users\\Administrator\\Documents\\ruanzhu\\PartyFlow\\partycheck\\main.py'],
+2952:     pathex=['C:\\Users\\Administrator\\Documents\\ruanzhu\\PartyFlow\\partycheck'],
+2953:     binaries=[],
+2954:     datas=[('C:\\Users\\Administrator\\Documents\\ruanzhu\\PartyFlow\\partycheck\\ui\\th
+2955:     eme.qss', 'ui'), ('C:\\Users\\Administrator\\Documents\\ruanzhu\\PartyFlow\\partyche
+2956:     ck\\infra\\config\\field_mapping.json', 'infra\\config'), ('C:\\Users\\Administrator
+2957:     \\Documents\\ruanzhu\\PartyFlow\\partycheck\\infra\\config\\field_aliases.json', 
+2958:     'infra\\config'), ('C:\\Users\\Administrator\\Documents\\ruanzhu\\PartyFlow\\partych
+2959:     eck\\infra\\config\\rules.json', 'infra\\config')],
+2960:     hiddenimports=['PySide6.QtWidgets', 'PySide6.QtCore', 'PySide6.QtGui', 'matplotlib',
+2961:      'matplotlib.backends.backend_qtagg', 'matplotlib.figure', 'openpyxl', 'sqlite3'],
+2962:     hookspath=[],
+2963:     hooksconfig={},
+2964:     runtime_hooks=[],
+2965:     excludes=['tkinter', 'unittest', 'test', 'numpy.tests'],
+2966:     noarchive=False,
+2967:     optimize=0,
+2968: )
+2969: pyz = PYZ(a.pure)
+2970: exe = EXE(
+2971:     pyz,
+2972:     a.scripts,
+2973:     a.binaries,
+2974:     a.datas,
+2975:     [],
+2976:     name='党务智检',
+2977:     debug=False,
+2978:     bootloader_ignore_signals=False,
+2979:     strip=False,
+2980:     upx=True,
+2981:     upx_exclude=[],
+2982:     runtime_tmpdir=None,
+2983:     console=False,
+2984:     disable_windowed_traceback=False,
+2985:     argv_emulation=False,
+2986:     target_arch=None,
+2987:     codesign_identity=None,
+2988:     entitlements_file=None,
+2989: )
+2990: # === 文件: 党务智检.spec 结束 ===
