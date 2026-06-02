@@ -4,6 +4,55 @@ import { mockWorkflowStages } from "@/data/mockWorkflow";
 import type { DemoAccount } from "@/types/auth";
 import type { Member } from "@/types/member";
 import type { SupervisionTask } from "@/types/supervision";
+import type { WorkflowNode, WorkflowStage } from "@/types/workflow";
+
+export type WorkflowNodeRiskLevel = "empty" | "normal" | "reminder" | "warning" | "overdue";
+
+export interface WorkflowNodeMetric {
+  id: string;
+  nodeId: string;
+  nodeName: string;
+  nodeOrder: number;
+  stageId: string;
+  stageName: string;
+  stageOrder: number;
+  stageColor: string;
+  responsibility: string;
+  expectedDays?: number;
+  requiredMaterials: string[];
+  count: number;
+  normalCount: number;
+  reminderCount: number;
+  warningCount: number;
+  overdueCount: number;
+  riskTotal: number;
+  avgOverdueDays: number;
+  avgMaterialCompletion: number;
+  riskScore: number;
+  riskIntensity: number;
+  riskLevel: WorkflowNodeRiskLevel;
+  members: Member[];
+}
+
+export interface StageRiskCell {
+  stageId: string;
+  stageName: string;
+  stageOrder: number;
+  total: number;
+  riskTotal: number;
+  reminder: number;
+  warning: number;
+  overdue: number;
+  score: number;
+  intensity: number;
+}
+
+export interface CollegeStageRiskRow {
+  college: string;
+  total: number;
+  riskTotal: number;
+  cells: StageRiskCell[];
+}
 
 export function calculateRate(completed: number, total: number) {
   if (total <= 0) {
@@ -124,4 +173,121 @@ export function getTopRiskMembers(members: Member[], limit = 8) {
       return right.overdueDays - left.overdueDays;
     })
     .slice(0, limit);
+}
+
+export function getWorkflowNodeMetrics(members: Member[] = mockMembers, stages: WorkflowStage[] = mockWorkflowStages): WorkflowNodeMetric[] {
+  return stages.flatMap((stage) =>
+    stage.nodes.map((node) => {
+      const scoped = members.filter((member) => member.currentStage === stage.name && member.currentNode === node.name);
+      return buildNodeMetric(stage, node, scoped);
+    }),
+  );
+}
+
+export function getStageRiskMatrix(members: Member[] = mockMembers, stages: WorkflowStage[] = mockWorkflowStages): CollegeStageRiskRow[] {
+  const colleges = Array.from(new Set(members.map((member) => member.college))).sort((left, right) => left.localeCompare(right, "zh-CN"));
+
+  return colleges.map((college) => {
+    const collegeMembers = members.filter((member) => member.college === college);
+    const cells = stages.map((stage) => {
+      const scoped = collegeMembers.filter((member) => member.currentStage === stage.name);
+      const risks = getRiskCounts(scoped);
+      const score = risks.reminder + risks.warning * 2 + risks.overdue * 3;
+
+      return {
+        stageId: stage.id,
+        stageName: stage.name,
+        stageOrder: stage.order,
+        total: scoped.length,
+        riskTotal: risks.reminder + risks.warning + risks.overdue,
+        reminder: risks.reminder,
+        warning: risks.warning,
+        overdue: risks.overdue,
+        score,
+        intensity: scoped.length === 0 ? 0 : Math.min(1, score / Math.max(scoped.length * 3, 1)),
+      };
+    });
+
+    return {
+      college,
+      total: collegeMembers.length,
+      riskTotal: cells.reduce((sum, cell) => sum + cell.riskTotal, 0),
+      cells,
+    };
+  });
+}
+
+export function getBottleneckNodes(members: Member[] = mockMembers, limit = 6) {
+  return getWorkflowNodeMetrics(members)
+    .filter((node) => node.count > 0)
+    .sort((left, right) => {
+      const scoreDiff = right.riskScore - left.riskScore;
+      if (scoreDiff !== 0) {
+        return scoreDiff;
+      }
+
+      const overdueDiff = right.avgOverdueDays - left.avgOverdueDays;
+      if (overdueDiff !== 0) {
+        return overdueDiff;
+      }
+
+      return right.count - left.count;
+    })
+    .slice(0, limit);
+}
+
+function buildNodeMetric(stage: WorkflowStage, node: WorkflowNode, members: Member[]): WorkflowNodeMetric {
+  const counts = getRiskCounts(members);
+  const overdueMembers = members.filter((member) => member.overdueDays > 0);
+  const riskTotal = counts.reminder + counts.warning + counts.overdue;
+  const avgOverdueDays =
+    overdueMembers.length === 0 ? 0 : Number((overdueMembers.reduce((sum, member) => sum + member.overdueDays, 0) / overdueMembers.length).toFixed(1));
+  const avgMaterialCompletion = getAverageMaterialCompletion(members);
+  const riskScore = counts.reminder + counts.warning * 2 + counts.overdue * 3 + Math.max(0, 85 - avgMaterialCompletion) / 10;
+
+  return {
+    id: node.id,
+    nodeId: node.id,
+    nodeName: node.name,
+    nodeOrder: node.order,
+    stageId: stage.id,
+    stageName: stage.name,
+    stageOrder: stage.order,
+    stageColor: stage.color,
+    responsibility: node.responsibility,
+    expectedDays: node.expectedDays,
+    requiredMaterials: node.requiredMaterials,
+    count: members.length,
+    normalCount: counts.normal,
+    reminderCount: counts.reminder,
+    warningCount: counts.warning,
+    overdueCount: counts.overdue,
+    riskTotal,
+    avgOverdueDays,
+    avgMaterialCompletion,
+    riskScore: Number(riskScore.toFixed(1)),
+    riskIntensity: members.length === 0 ? 0 : Math.min(1, (counts.reminder + counts.warning * 2 + counts.overdue * 3) / Math.max(members.length * 3, 1)),
+    riskLevel: getNodeRiskLevel(members.length, counts),
+    members,
+  };
+}
+
+function getNodeRiskLevel(count: number, counts: ReturnType<typeof getRiskCounts>): WorkflowNodeRiskLevel {
+  if (count === 0) {
+    return "empty";
+  }
+
+  if (counts.overdue > 0) {
+    return "overdue";
+  }
+
+  if (counts.warning > 0) {
+    return "warning";
+  }
+
+  if (counts.reminder > 0) {
+    return "reminder";
+  }
+
+  return "normal";
 }

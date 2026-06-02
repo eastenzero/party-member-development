@@ -17,7 +17,7 @@ import {
   ShieldCheck,
   UsersRound,
 } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { routes, type AppRoute } from "./router";
 import { KpiCard } from "@/components/data-display/KpiCard";
 import { AppShell } from "@/components/layout/AppShell";
@@ -25,18 +25,24 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { StatusBadge, type StatusBadgeTone } from "@/components/status/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { BottleneckNodeList } from "@/components/workflow/BottleneckNodeList";
+import { CollegeStageHeatmap } from "@/components/workflow/CollegeStageHeatmap";
+import { NodeDetailPanel } from "@/components/workflow/NodeDetailPanel";
+import { WorkflowProcessMap } from "@/components/workflow/WorkflowProcessMap";
 import { mockColleges } from "@/data/mockColleges";
 import { mockReports } from "@/data/mockReports";
 import { mockWorkflowStages } from "@/data/mockWorkflow";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { getPermittedRoutes, getRouteByPath } from "@/lib/auth";
 import {
+  getBottleneckNodes,
   getCollegeAnalytics,
   getDashboardMetrics,
   getScopedMembers,
   getScopedSupervisionTasks,
-  getStageDistribution,
+  getStageRiskMatrix,
   getTopRiskMembers,
+  getWorkflowNodeMetrics,
 } from "@/lib/calculations";
 import { exportLedgerReport, reportApiBaseUrl } from "@/lib/exportUtils";
 import type { DemoAccount } from "@/types/auth";
@@ -132,10 +138,14 @@ interface DashboardPageProps {
 
 function DashboardPage({ account, onNavigate }: DashboardPageProps) {
   const scopedMembers = getScopedMembers(account);
-  const stageData = getStageDistribution(scopedMembers);
   const metrics = getDashboardMetrics(account);
-  const supervisionTasks = getScopedSupervisionTasks(account).slice(0, 4);
-  const collegeAnalytics = getCollegeAnalytics(scopedMembers).slice(0, 5);
+  const nodeMetrics = getWorkflowNodeMetrics(scopedMembers);
+  const defaultNode = getBottleneckNodes(scopedMembers, 1)[0] ?? nodeMetrics[0] ?? null;
+  const [selectedNodeId, setSelectedNodeId] = useState(defaultNode?.nodeId ?? "");
+  const selectedNode = nodeMetrics.find((node) => node.nodeId === selectedNodeId) ?? defaultNode;
+  const heatmapRows = getStageRiskMatrix(scopedMembers);
+  const bottleneckNodes = getBottleneckNodes(scopedMembers, 5);
+  const riskNodeCount = nodeMetrics.filter((node) => node.riskTotal > 0).length;
 
   return (
     <section className="space-y-6">
@@ -152,54 +162,56 @@ function DashboardPage({ account, onNavigate }: DashboardPageProps) {
             </Button>
           </>
         }
-        description="基于 8 个学院、24 个党支部和 180 名人员演示数据，按登录账号权限实时聚合人员规模、阶段分布、材料完整率与督办风险。"
-        eyebrow="P2 数据聚合 / 首页工作台"
+        description="围绕 5 大阶段、25 个流程节点构建进度图谱，按当前账号权限聚合节点停留、风险强度、材料完整率和督办优先级。"
+        eyebrow="P4 流程图谱 / 进度督办看板"
         title="高校发展党员工作进度追踪与督办平台"
       />
 
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="发展人员总数" value={`${metrics.total}`} change={`覆盖 ${metrics.collegeCount} 个学院 / ${metrics.branchCount} 个党支部`} icon={UsersRound} tone="primary" />
-        <KpiCard label="流程正常推进" value={`${metrics.normal}`} change={`正常率 ${metrics.normalRate}%`} icon={CheckCircle2} tone="green" />
-        <KpiCard label="需督办事项" value={`${metrics.supervision}`} change={`逾期 ${metrics.risks.overdue} 项 / 预警 ${metrics.risks.warning} 项`} icon={AlertTriangle} tone="amber" />
-        <KpiCard label="材料完整率" value={`${metrics.materialCompletionRate}%`} change="按当前数据范围实时计算" icon={ShieldCheck} tone="primary" />
+        <KpiCard label="全流程在库人数" value={`${metrics.total}`} change={`覆盖 ${metrics.collegeCount} 个学院 / ${metrics.branchCount} 个党支部`} icon={UsersRound} tone="primary" />
+        <KpiCard label="风险节点数" value={`${riskNodeCount}`} change={`25 个节点中存在提醒、预警或逾期`} icon={Route} tone="amber" />
+        <KpiCard label="逾期督办" value={`${metrics.risks.overdue}`} change={`预警 ${metrics.risks.warning} 项 / 提醒 ${metrics.risks.reminder} 项`} icon={AlertTriangle} tone="red" />
+        <KpiCard label="材料完整率" value={`${metrics.materialCompletionRate}%`} change="按当前数据范围实时计算" icon={ShieldCheck} tone="green" />
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1.35fr_1fr]">
+      <Card>
+        <CardHeader>
+          <CardTitle>五阶段二十五节点流程图谱</CardTitle>
+          <CardDescription>节点大小代表停留人数，颜色代表风险等级，连线粗细代表流程承载量。</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <WorkflowProcessMap metrics={nodeMetrics} onSelectNode={setSelectedNodeId} selectedNodeId={selectedNode?.nodeId} />
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(320px,0.75fr)_minmax(0,1.2fr)_minmax(320px,0.75fr)]">
         <Card>
           <CardHeader>
-            <CardTitle>五大阶段人员分布</CardTitle>
-            <CardDescription>阶段统计来自人员台账当前节点，随角色数据范围自动过滤。</CardDescription>
+            <CardTitle>节点督办详情</CardTitle>
+            <CardDescription>点击流程节点后查看责任主体、风险分布和重点人员。</CardDescription>
           </CardHeader>
-          <CardContent className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={stageData} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="name" tickLine={false} axisLine={false} />
-                <YAxis tickLine={false} axisLine={false} />
-                <Tooltip cursor={{ fill: "rgba(37, 99, 235, 0.08)" }} />
-                <Bar dataKey="count" radius={[8, 8, 0, 0]}>
-                  {stageData.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+          <CardContent>
+            <NodeDetailPanel node={selectedNode} />
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>逾期督办摘要</CardTitle>
-            <CardDescription>集中呈现当前范围内最需要跟进的流程节点。</CardDescription>
+            <CardTitle>学院 × 阶段风险热力矩阵</CardTitle>
+            <CardDescription>按学院和流程阶段交叉定位风险集中区，颜色越深表示督办压力越高。</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {supervisionTasks.map((item) => (
-              <SupervisionTaskCard key={item.id} task={item} />
-            ))}
-            <Button className="w-full" onClick={() => onNavigate("/reports")} variant="secondary">
-              <FileSpreadsheet className="mr-2 h-4 w-4" />
-              进入报表导出中心
-            </Button>
+          <CardContent>
+            <CollegeStageHeatmap rows={heatmapRows} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>瓶颈节点排行</CardTitle>
+            <CardDescription>按逾期、预警、材料缺项和停留人数综合排序。</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <BottleneckNodeList nodes={bottleneckNodes} onSelectNode={setSelectedNodeId} selectedNodeId={selectedNode?.nodeId} />
           </CardContent>
         </Card>
       </div>
@@ -325,7 +337,7 @@ function MembersPage({ account, onNavigate }: MembersPageProps) {
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
-                  className="h-10 w-full rounded-md border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-800 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100"
+                  className="h-10 w-full rounded-md border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-800 outline-none transition focus:border-red-500 focus:ring-4 focus:ring-red-100"
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="姓名、支部、专业、节点"
                   value={query}
@@ -391,48 +403,50 @@ function MembersPage({ account, onNavigate }: MembersPageProps) {
 
 function WorkflowPage({ account }: { account: DemoAccount }) {
   const members = getScopedMembers(account);
-  const stageDistribution = getStageDistribution(members);
+  const nodeMetrics = getWorkflowNodeMetrics(members);
+  const defaultNode = getBottleneckNodes(members, 1)[0] ?? nodeMetrics[0] ?? null;
+  const [selectedNodeId, setSelectedNodeId] = useState(defaultNode?.nodeId ?? "");
+  const selectedNode = nodeMetrics.find((node) => node.nodeId === selectedNodeId) ?? defaultNode;
+  const bottleneckNodes = getBottleneckNodes(members, 6);
 
   return (
     <section className="space-y-6">
       <PageHeader
-        description="以 5 大阶段、25 个节点展示发展党员全流程口径，并结合当前账号范围统计每个阶段的人员数量。"
-        eyebrow="P2 流程模型 / 5 大阶段 25 节点"
+        description="以固定节点图谱呈现 5 大阶段、25 个流程节点、责任主体、参考时限和当前风险分布。"
+        eyebrow="P4 流程图谱 / 5 大阶段 25 节点"
         title="全流程追踪"
       />
 
-      <div className="grid gap-5 xl:grid-cols-5">
-        {mockWorkflowStages.map((stage) => {
-          const count = stageDistribution.find((item) => item.name === stage.name)?.count ?? 0;
-          return (
-            <Card key={stage.id} className="overflow-hidden">
-              <div className="h-1.5" style={{ backgroundColor: stage.color }} />
-              <CardHeader>
-                <CardTitle className="flex items-center justify-between">
-                  <span>{stage.name}</span>
-                  <span className="text-2xl font-bold" style={{ color: stage.color }}>
-                    {count}
-                  </span>
-                </CardTitle>
-                <CardDescription>第 {stage.order} 阶段 / {stage.nodes.length} 个节点</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {stage.nodes.map((node) => {
-                  const nodeCount = members.filter((member) => member.currentNode === node.name).length;
-                  return (
-                    <div key={node.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-semibold text-slate-800">{node.name}</p>
-                        <StatusBadge label={`${nodeCount} 人`} tone={nodeCount > 0 ? "primary" : "slate"} />
-                      </div>
-                      <p className="mt-2 text-xs leading-5 text-slate-500">{node.responsibility} / 参考时限 {node.expectedDays} 天</p>
-                    </div>
-                  );
-                })}
-              </CardContent>
-            </Card>
-          );
-        })}
+      <Card>
+        <CardHeader>
+          <CardTitle>发展党员全流程节点作战图</CardTitle>
+          <CardDescription>从递交申请书到党员档案归档，逐节点展示当前停留人数、风险强度和材料完整率。</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <WorkflowProcessMap metrics={nodeMetrics} onSelectNode={setSelectedNodeId} selectedNodeId={selectedNode?.nodeId} variant="full" />
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(360px,0.7fr)_minmax(0,1.3fr)]">
+        <Card>
+          <CardHeader>
+            <CardTitle>选中节点说明</CardTitle>
+            <CardDescription>节点责任、材料清单和当前风险人员。</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <NodeDetailPanel node={selectedNode} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>流程瓶颈优先处理清单</CardTitle>
+            <CardDescription>辅助校级组织部和学院党委确定督办顺序。</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <BottleneckNodeList nodes={bottleneckNodes} onSelectNode={setSelectedNodeId} selectedNodeId={selectedNode?.nodeId} />
+          </CardContent>
+        </Card>
       </div>
     </section>
   );
@@ -509,10 +523,10 @@ function AnalyticsPage({ account }: { account: DemoAccount }) {
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
               <XAxis dataKey="college" interval={0} angle={-28} textAnchor="end" tickLine={false} axisLine={false} height={90} />
               <YAxis tickLine={false} axisLine={false} />
-              <Tooltip cursor={{ fill: "rgba(37, 99, 235, 0.08)" }} />
+              <Tooltip cursor={{ fill: "rgba(153, 27, 27, 0.08)" }} />
               <Legend />
-              <Bar dataKey="total" name="人员总数" fill="#2563eb" radius={[8, 8, 0, 0]} />
-              <Bar dataKey="riskTotal" name="风险事项" fill="#f59e0b" radius={[8, 8, 0, 0]} />
+              <Bar dataKey="total" name="人员总数" fill="#991b1b" radius={[8, 8, 0, 0]} />
+              <Bar dataKey="riskTotal" name="风险事项" fill="#d97706" radius={[8, 8, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </CardContent>
@@ -734,7 +748,7 @@ function ModulePlaceholder({ account, route }: ModulePlaceholderProps) {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700 ring-1 ring-blue-100">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-700 ring-1 ring-red-100">
                 <RouteIcon className="h-6 w-6" />
               </div>
               <div>
@@ -781,7 +795,7 @@ function FilterSelect({ label, options, value, onChange }: FilterSelectProps) {
     <label className="space-y-1.5">
       <span className="text-xs font-semibold text-slate-500">{label}</span>
       <select
-        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100"
+        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-red-500 focus:ring-4 focus:ring-red-100"
         onChange={(event) => onChange(event.target.value)}
         value={value}
       >
@@ -812,7 +826,7 @@ function MemberDetailPanel({ member }: { member: Member | null }) {
 
   return (
     <Card className="overflow-hidden">
-      <div className="h-1.5 bg-blue-600" />
+      <div className="h-1.5 bg-red-700" />
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -825,15 +839,15 @@ function MemberDetailPanel({ member }: { member: Member | null }) {
         </div>
       </CardHeader>
       <CardContent className="space-y-5">
-        <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
+        <div className="rounded-xl border border-red-100 bg-red-50 p-4">
           <div className="flex items-center justify-between text-sm">
-            <span className="font-semibold text-blue-950">{member.currentStage}</span>
-            <span className="text-blue-700">第 {member.currentStageOrder} / {mockWorkflowStages.length} 阶段</span>
+            <span className="font-semibold text-red-950">{member.currentStage}</span>
+            <span className="text-red-700">第 {member.currentStageOrder} / {mockWorkflowStages.length} 阶段</span>
           </div>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-white">
-            <div className="h-full rounded-full bg-blue-600" style={{ width: `${stageProgress}%` }} />
+            <div className="h-full rounded-full bg-red-700" style={{ width: `${stageProgress}%` }} />
           </div>
-          <p className="mt-3 text-sm text-blue-700">当前节点：{member.currentNode}</p>
+          <p className="mt-3 text-sm text-red-700">当前节点：{member.currentNode}</p>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
@@ -898,7 +912,7 @@ function MemberTable({ members, compact = false, selectedMemberId, onSelectMembe
             const isSelected = selectedMemberId === member.id;
 
             return (
-              <tr key={member.id} className={isSelected ? "bg-blue-50 text-slate-800" : "text-slate-700"}>
+              <tr key={member.id} className={isSelected ? "bg-red-50 text-slate-800" : "text-slate-700"}>
                 <td className="px-4 py-3 font-semibold text-slate-950">{member.name}</td>
                 <td className="px-4 py-3">
                   <p className="font-medium text-slate-800">{member.college}</p>
@@ -913,7 +927,7 @@ function MemberTable({ members, compact = false, selectedMemberId, onSelectMembe
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-3">
                     <div className="h-2 w-20 overflow-hidden rounded-full bg-slate-200">
-                      <div className="h-full rounded-full bg-blue-600" style={{ width: `${member.materialCompletionRate}%` }} />
+                      <div className="h-full rounded-full bg-emerald-500" style={{ width: `${member.materialCompletionRate}%` }} />
                     </div>
                     <span>{member.materialCompletionRate}%</span>
                   </div>

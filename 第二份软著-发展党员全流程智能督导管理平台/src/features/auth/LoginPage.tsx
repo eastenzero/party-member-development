@@ -42,8 +42,8 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   }
 
   return (
-    <div className="min-h-screen overflow-hidden bg-stone-950 text-white">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(185,28,28,0.45),_transparent_34%),radial-gradient(circle_at_bottom_right,_rgba(245,158,11,0.24),_transparent_36%)]" />
+    <div className="min-h-screen overflow-hidden bg-[#210909] text-white">
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(185,28,28,0.46),_transparent_34%),radial-gradient(circle_at_bottom_right,_rgba(245,158,11,0.22),_transparent_36%)]" />
       <div className="relative grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
         <section className="flex flex-col justify-between px-8 py-8 lg:px-14">
           <div className="flex items-center gap-3">
@@ -78,15 +78,15 @@ export function LoginPage({ onLogin }: LoginPageProps) {
 
           <div className="grid gap-3 text-sm text-slate-300 sm:grid-cols-3">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-blue-300" />
+              <ShieldCheck className="h-4 w-4 text-amber-200" />
               前端权限模拟
             </div>
             <div className="flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-blue-300" />
+              <Building2 className="h-4 w-4 text-amber-200" />
               数据范围过滤
             </div>
             <div className="flex items-center gap-2">
-              <LockKeyhole className="h-4 w-4 text-blue-300" />
+              <LockKeyhole className="h-4 w-4 text-amber-200" />
               菜单权限控制
             </div>
           </div>
@@ -105,7 +105,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                   return (
                     <button
                       key={account.id}
-                      className={`rounded-2xl border p-4 text-left transition ${selected ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100" : "border-slate-200 bg-white hover:border-blue-200 hover:bg-slate-50"}`}
+                      className={`rounded-2xl border p-4 text-left transition ${selected ? "border-red-600 bg-red-50 ring-2 ring-red-100" : "border-stone-200 bg-white hover:border-red-200 hover:bg-stone-50"}`}
                       onClick={() => handleSelectAccount(account)}
                       type="button"
                     >
@@ -120,7 +120,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
               <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
                 <label className="block">
                   <span className="text-sm font-medium text-slate-700">账号</span>
-                  <div className="mt-2 flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
+                  <div className="mt-2 flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-stone-50 px-3 focus-within:border-red-600 focus-within:ring-2 focus-within:ring-red-100">
                     <UserRound className="h-4 w-4 text-slate-400" />
                     <input
                       className="w-full bg-transparent text-sm outline-none"
@@ -131,7 +131,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                 </label>
                 <label className="block">
                   <span className="text-sm font-medium text-slate-700">密码</span>
-                  <div className="mt-2 flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
+                  <div className="mt-2 flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-stone-50 px-3 focus-within:border-red-600 focus-within:ring-2 focus-within:ring-red-100">
                     <KeyRound className="h-4 w-4 text-slate-400" />
                     <input
                       className="w-full bg-transparent text-sm outline-none"

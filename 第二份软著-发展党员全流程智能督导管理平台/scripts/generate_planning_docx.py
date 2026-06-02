@@ -270,7 +270,7 @@ def add_markdown_table(doc: DocxDocument, header: List[str], rows: List[List[str
         run = p.add_run(text.strip())
         set_run_font(run, cn=CN_HEADING_FONT, en=EN_HEADING_FONT, size_pt=10.5, bold=True,
                      color=RGBColor(0xFF, 0xFF, 0xFF))
-        shade_table_cell(cell, "1F3864")
+        shade_table_cell(cell, "8B1A1A")
         set_cell_borders(cell)
     # 内容行
     for row_idx, row in enumerate(rows, start=1):
@@ -401,7 +401,7 @@ def write_cover(doc: DocxDocument, *, chapter_label: str, chapter_title: str) ->
     set_paragraph_basic(p, alignment=WD_ALIGN_PARAGRAPH.CENTER, line_spacing=1.4, space_after=12)
     run = p.add_run(chapter_label)
     set_run_font(run, cn=CN_HEADING_FONT, en=EN_HEADING_FONT, size_pt=18, bold=True,
-                 color=RGBColor(0x1F, 0x38, 0x64))
+                 color=RGBColor(0x8B, 0x1A, 0x1A))
 
     if chapter_title:
         p = doc.add_paragraph()

@@ -49,7 +49,7 @@ const config: Config = {
         sm: "calc(var(--radius) - 4px)",
       },
       boxShadow: {
-        dashboard: "0 18px 45px rgba(92, 32, 20, 0.10)",
+        dashboard: "0 18px 45px rgba(120, 22, 22, 0.11)",
       },
     },
   },
